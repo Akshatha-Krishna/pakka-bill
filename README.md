@@ -2,6 +2,17 @@
 
 **Every bill, a promise kept.** A private, browser-only purchase and warranty ledger for Indian households. Keep bills and warranty dates in one place, see what is still covered, and raise a clear repair complaint when something breaks — with no account, server, or cloud.
 
+**Live demo:** https://akshathakrishnaet24.github.io/pakka-bill/
+
+## Try it in 60 seconds
+
+1. Open the live demo on a phone or computer and tap **Load sample data**.
+2. Look at the ledger: one item is covered, one is ending soon and one has expired.
+3. Tap **Something broke**, choose **Mixer Grinder**, describe a fault and pick the date it started.
+4. See whether it is covered today, then switch the message to Hindi.
+5. Copy the message, or open it in WhatsApp or email. Nothing is sent automatically.
+6. Tap **Remove samples** when you are done.
+
 ## Problem it solves
 
 Warranty cards and paper bills get lost, and people often discover a product is still under warranty only after the shop has already turned them away. Pakka Bill keeps purchases, bills, warranty end dates and complaint history in one local ledger, so a household always knows what is covered, when cover ends, and what to say when a product breaks.
@@ -22,11 +33,16 @@ It is built for a phone browser, works offline after the first visit, and is ava
 - **English and Hindi:** Switch the whole interface, dates, errors, dialogs and messages between English and Hindi. The language is remembered and the page `lang` attribute is updated.
 - **Accessible and mobile-first:** Labelled controls, keyboard support, visible focus states, focus-managed confirmation dialogs, reduced-motion support, a compact single-row mobile header and touch targets of at least 44 × 44 px.
 
-## Demo and screenshots
+## How it was built with Kepler
 
-**Screenshots placeholder:** Add captures of the home ledger, purchase detail, Something broke flow and backup screen here after the first deployment. Suggested filenames: `docs/screenshots/home.png`, `docs/screenshots/detail.png`, `docs/screenshots/broken.png`, `docs/screenshots/backup.png`.
+Pakka Bill was made for First Orbit, the AiChargeLabs hackathon. The app code and its automated tests were written in four Kepler runs, using OpenCode with a DeepSeek model:
 
-**Live demo placeholder:** Add the GitHub Pages URL here after enabling Pages for this repository (`https://<your-user>.github.io/<your-repo>/`). The included workflow builds and deploys the app automatically from `main`.
+1. **Core:** purchases, bill files, warranty dates, search and filters.
+2. **Something broke:** coverage check, English and Hindi complaint messages, and complaint history.
+3. **Trust and polish:** backup and restore, sample data, calendar reminders, offline use and the full Hindi interface.
+4. **Fixes:** phone layout, touch targets, app updates and the GitHub Pages workflow.
+
+After each run the app was tested in a browser, and the problems found went into the next run's instructions. The commit history shows each run.
 
 ## Tech stack
 
@@ -164,5 +180,5 @@ No environment variables or secrets are required. Pakka Bill is a static front-e
 - Clearing site data, resetting the browser, or using a discarded private session removes the local ledger unless you exported a backup first.
 - The app is a client-side hash-routed SPA (`#/`, `#/new`, `#/purchase/:id`, `#/edit/:id`, `#/broken`, `#/broken/:id`, `#/backup`), so it needs no server rewrites and works on static hosts such as GitHub Pages.
 - Service worker offline support requires HTTPS or `localhost`; it registers only in production builds.
-- Sample data is for exploring the app and is not tied to real purchases. Adding screenshots and the live demo URL to this README is still a manual step after deployment.
+- Sample data is for exploring the app and is not tied to real purchases.
 - Do not commit real bills or personal details to this repository; keep your own data in your browser.
