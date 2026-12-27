@@ -1,0 +1,31 @@
+{
+  "name": "pakka-bill",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "A browser-only purchase and warranty tracker. Every bill, a promise kept.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^6.0.0",
+    "@fontsource-variable/fraunces": "^6.0.1",
+    "@fontsource/ibm-plex-mono": "^6.0.1",
+    "idb": "^8.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12"
+  }
+}

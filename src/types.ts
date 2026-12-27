@@ -1,0 +1,43 @@
+export type WarrantyStatus = 'covered' | 'ending-soon' | 'expired';
+
+export type WarrantyInfo = {
+  purchaseDate: string;
+  warrantyEnd: string;
+  daysLeft: number;
+  status: WarrantyStatus;
+  statusLabel: 'Covered' | 'Ending soon' | 'Expired';
+  detailLabel: string;
+};
+
+export type BillFile = {
+  name: string;
+  type: string;
+  size: number;
+  blob: Blob;
+};
+
+export type PurchaseFields = {
+  itemName: string;
+  category: string;
+  brand: string;
+  shop: string;
+  purchaseDate: string;
+  price: number | null;
+  warrantyMonths: number;
+  serialNumber: string;
+  supportContact: string;
+  notes: string;
+  bill: BillFile | null;
+};
+
+export type Purchase = PurchaseFields & {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type StatusFilter = 'all' | WarrantyStatus;
+
+export type PurchaseWithWarranty = Purchase & {
+  warranty: WarrantyInfo;
+};
