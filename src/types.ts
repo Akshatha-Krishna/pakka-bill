@@ -1,3 +1,7 @@
+import type { Language } from './lib/i18n';
+
+export type { Language };
+
 export type WarrantyStatus = 'covered' | 'ending-soon' | 'expired';
 
 export type WarrantyInfo = {
@@ -5,7 +9,7 @@ export type WarrantyInfo = {
   warrantyEnd: string;
   daysLeft: number;
   status: WarrantyStatus;
-  statusLabel: 'Covered' | 'Ending soon' | 'Expired';
+  statusLabel: string;
   detailLabel: string;
 };
 
@@ -34,6 +38,7 @@ export type Purchase = PurchaseFields & {
   id: string;
   createdAt: string;
   updatedAt: string;
+  isSample?: boolean;
 };
 
 export type StatusFilter = 'all' | WarrantyStatus;
@@ -44,7 +49,7 @@ export type PurchaseWithWarranty = Purchase & {
 
 export type ComplaintStatus = 'open' | 'in-progress' | 'resolved';
 
-export type ComplaintLanguage = 'en' | 'hi';
+export type ComplaintLanguage = Language;
 
 export type Complaint = {
   id: string;

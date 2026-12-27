@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { formatINR, pluralize } from '../lib/format';
+import { useI18n } from '../i18n';
+import { formatINR } from '../lib/format';
 import {
   STATUS_FILTERS,
   countPurchasesByStatus,
@@ -29,22 +30,12 @@ type HomeViewProps = {
   onQueryChange: (value: string) => void;
   onFilterChange: (filter: StatusFilter) => void;
   onResetFilters: () => void;
-};
-
-const FILTER_LABELS: Record<StatusFilter, string> = {
-  all: 'All',
-  covered: 'Covered',
-  'ending-soon': 'Ending soon',
-  expired: 'Expired',
+  onLoadSamples: () => void;
+  onRemoveSamples: () => void;
+  samplesBusy: boolean;
 };
 
 const STATUS_ORDER: WarrantyStatus[] = ['covered', 'ending-soon', 'expired'];
-
-const LEGEND_LABELS: Record<WarrantyStatus, string> = {
-  covered: 'Covered',
-  'ending-soon': 'Ending soon',
-  expired: 'Expired',
-};
 
 function WatchCard({
   sorted,
@@ -53,6 +44,7 @@ function WatchCard({
   sorted: PurchaseWithWarranty[];
   counts: Record<StatusFilter, number>;
 }) {
+  const { t } = useI18n();
   const total = counts.all;
   const active = counts.covered + counts['ending-soon'];
   const totalSpend = sorted.reduce(
@@ -61,44 +53,35 @@ function WatchCard({
   );
   const hasPrices = sorted.some((purchase) => purchase.price !== null && purchase.price > 0);
 
+  const headline =
+    active > 0
+      ? active === 1
+        ? t('home.watchCoveredOne')
+        : t('home.watchCovered', { active, total })
+      : total === 1
+        ? t('home.watchEndedOne')
+        : t('home.watchEndedAll', { total });
+
   return (
-    <aside className="watch-card" aria-label="Warranty overview">
+    <aside className="watch-card" aria-label={t('home.watchLabel')}>
       <div className="watch-card__top">
-        <span className="watch-card__label">Warranty watch</span>
+        <span className="watch-card__label">{t('home.watchLabel')}</span>
         <span className="watch-card__live">
           <span className="live-dot" aria-hidden="true" />
-          On device
+          {t('home.onDevice')}
         </span>
       </div>
 
       {total === 0 ? (
         <>
           <p className="watch-card__headline">
-            A clean ledger, <em>ready when you are.</em>
+            {t('home.cleanHeadline')} <em>{t('home.cleanHeadlineEm')}</em>
           </p>
-          <p className="watch-card__sub">
-            Add a purchase and its warranty length. We&rsquo;ll keep an eye on the
-            end date.
-          </p>
+          <p className="watch-card__sub">{t('home.cleanSub')}</p>
         </>
       ) : (
         <>
-          <p className="watch-card__headline">
-            {active > 0 ? (
-              <>
-                <strong>{active}</strong> of {pluralize(total, 'purchase')}{' '}
-                {active === 1 ? 'is' : 'are'} <em>still covered.</em>
-              </>
-            ) : total === 1 ? (
-              <>
-                The warranty <em>has ended.</em>
-              </>
-            ) : (
-              <>
-                All {total} warranties <em>have ended.</em>
-              </>
-            )}
-          </p>
+          <p className="watch-card__headline">{headline}</p>
 
           <div className="watch-bar" aria-hidden="true">
             {STATUS_ORDER.map((status) =>
@@ -112,12 +95,18 @@ function WatchCard({
             )}
           </div>
 
-          <ul className="watch-legend" aria-label="Purchases by warranty status">
+          <ul className="watch-legend" aria-label={t('home.watchLegendAria')}>
             {STATUS_ORDER.map((status) => (
               <li key={status} className={`watch-legend__item is-${status}`}>
                 <span className="watch-legend__count">{counts[status]}</span>
                 <span className="watch-legend__label">
-                  {LEGEND_LABELS[status]}
+                  {t(
+                    status === 'covered'
+                      ? 'status.covered'
+                      : status === 'ending-soon'
+                        ? 'status.endingSoon'
+                        : 'status.expired',
+                  )}
                 </span>
               </li>
             ))}
@@ -127,11 +116,11 @@ function WatchCard({
 
       <div className="watch-card__foot">
         <div className="watch-card__spend">
-          <span className="watch-card__label">Total logged</span>
+          <span className="watch-card__label">{t('home.totalLogged')}</span>
           <strong>{hasPrices ? formatINR(totalSpend) : '—'}</strong>
         </div>
         <a className="btn btn--accent" href="#/new">
-          {total === 0 ? 'Add your first purchase' : 'Add a purchase'}
+          {total === 0 ? t('home.addFirst') : t('home.addPurchase')}
           <Icon name="plus" size={18} />
         </a>
       </div>
@@ -139,7 +128,14 @@ function WatchCard({
   );
 }
 
-function EmptyLedger() {
+function EmptyLedger({
+  onLoadSamples,
+  samplesBusy,
+}: {
+  onLoadSamples: () => void;
+  samplesBusy: boolean;
+}) {
+  const { t } = useI18n();
   return (
     <div className="empty-ledger">
       <div className="empty-ledger__art" aria-hidden="true">
@@ -152,15 +148,24 @@ function EmptyLedger() {
         </div>
         <span className="empty-ledger__seal">PB</span>
       </div>
-      <h3>No bills in the ledger yet.</h3>
-      <p>
-        Add your first purchase with its warranty length, and we&rsquo;ll keep
-        track of when cover ends.
-      </p>
-      <a className="btn btn--primary" href="#/new">
-        <Icon name="plus" size={18} />
-        Add your first purchase
-      </a>
+      <h3>{t('home.emptyTitle')}</h3>
+      <p>{t('home.emptyBody')}</p>
+      <div className="empty-ledger__actions">
+        <a className="btn btn--primary" href="#/new">
+          <Icon name="plus" size={18} />
+          {t('home.addFirst')}
+        </a>
+        <button
+          type="button"
+          className="btn btn--ghost"
+          onClick={onLoadSamples}
+          disabled={samplesBusy}
+          aria-busy={samplesBusy}
+        >
+          {t('home.loadSample')}
+        </button>
+      </div>
+      <p className="field__hint">{t('home.sampleNote')}</p>
     </div>
   );
 }
@@ -174,10 +179,14 @@ export function HomeView({
   onQueryChange,
   onFilterChange,
   onResetFilters,
+  onLoadSamples,
+  onRemoveSamples,
+  samplesBusy,
 }: HomeViewProps) {
+  const { language, t } = useI18n();
   const sorted = useMemo(
-    () => sortPurchasesByWarrantyEnd(purchases, today),
-    [purchases, today],
+    () => sortPurchasesByWarrantyEnd(purchases, today, language),
+    [purchases, today, language],
   );
   const counts = useMemo(() => countPurchasesByStatus(sorted), [sorted]);
   const visible = useMemo(
@@ -202,43 +211,73 @@ export function HomeView({
     return map;
   }, [complaints]);
 
+  const hasSamples = purchases.some((purchase) => purchase.isSample);
+  const purchaseLabel = (count: number) =>
+    t(count === 1 ? 'home.purchaseOne' : 'home.purchaseMany', { count });
+  const filterLabel = (value: Exclude<StatusFilter, 'all'>) =>
+    t(
+      value === 'covered'
+        ? 'status.covered'
+        : value === 'ending-soon'
+          ? 'status.endingSoon'
+          : 'status.expired',
+    );
+
   const trimmedQuery = query.trim();
   const isFiltered = trimmedQuery !== '' || filter !== 'all';
   const emptyMessage = trimmedQuery
-    ? `No matches for “${trimmedQuery}”`
+    ? t('home.emptySearchMatch', { query: trimmedQuery })
     : filter === 'all'
-      ? 'No purchases to show'
-      : `No ${FILTER_LABELS[filter].toLowerCase()} purchases right now`;
+      ? t('home.emptySearchTitle')
+      : t('home.emptyFilterTitle', {
+          status: filterLabel(filter).toLowerCase(),
+        });
 
   const metaText =
     counts.all === 0
-      ? 'Your ledger is empty'
+      ? t('home.metaEmpty')
       : isFiltered
-        ? `Showing ${visible.length} of ${pluralize(counts.all, 'purchase')}`
-        : `${pluralize(counts.all, 'purchase')} · still covered first, then recently expired`;
+        ? t('home.metaShowing', {
+            visible: visible.length,
+            total: purchaseLabel(counts.all),
+          })
+        : t('home.metaAll', { count: purchaseLabel(counts.all) });
 
   return (
     <div className={`home ${counts.all > 0 ? 'home--has-purchases' : ''}`.trim()}>
+      {hasSamples && (
+        <div className="sample-banner" role="status">
+          <Icon name="info" size={17} />
+          <span>{t('home.sampleBanner')}</span>
+          <button
+            type="button"
+            className="btn btn--ghost btn--small"
+            onClick={onRemoveSamples}
+            disabled={samplesBusy}
+            aria-busy={samplesBusy}
+          >
+            {t('home.removeSamples')}
+          </button>
+        </div>
+      )}
+
       <section className="home__top" aria-labelledby="hero-title">
         <div className="hero__copy">
-          <p className="eyebrow">Your warranty ledger</p>
+          <p className="eyebrow">{t('home.eyebrow')}</p>
           <h1 id="hero-title" className="hero__title">
-            Every bill,
+            {t('home.titleLine1')}
             <br />
-            <em>a promise</em> kept.
+            <em>{t('home.titleEm')}</em> {t('home.titleLine2')}
           </h1>
-          <p className="hero__lede">
-            Keep the bill, remember the date, and know exactly when each
-            purchase stops being covered.
-          </p>
+          <p className="hero__lede">{t('home.lede')}</p>
           <p className="hero__privacy">
             <Icon name="lock" size={15} />
-            Stored privately in this browser. No account, no cloud.
+            {t('home.privacy')}
           </p>
           <div className="hero__actions">
             <a className="btn btn--ghost btn--small" href="#/broken">
               <Icon name="alert-triangle" size={16} />
-              Something broke
+              {t('home.somethingBroke')}
             </a>
           </div>
         </div>
@@ -248,19 +287,19 @@ export function HomeView({
       <section className="ledger" aria-labelledby="ledger-title">
         <div className="ledger__head">
           <div>
-            <p className="eyebrow">The ledger</p>
-            <h2 id="ledger-title">Your purchases</h2>
+            <p className="eyebrow">{t('home.ledgerEyebrow')}</p>
+            <h2 id="ledger-title">{t('home.ledgerTitle')}</h2>
           </div>
           <p className="ledger__sort">
             <Icon name="arrow-up-down" size={16} />
-            Still covered first, then recently expired
+            {t('home.sortNote')}
           </p>
         </div>
 
         <div className="ledger__tools">
           <div className="search-field">
             <label htmlFor="ledger-search" className="sr-only">
-              Search purchases
+              {t('home.searchLabel')}
             </label>
             <Icon
               name="search"
@@ -270,7 +309,7 @@ export function HomeView({
             <input
               id="ledger-search"
               type="search"
-              placeholder="Search item, brand, shop or serial"
+              placeholder={t('home.searchPlaceholder')}
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
               autoComplete="off"
@@ -280,7 +319,7 @@ export function HomeView({
               <button
                 type="button"
                 className="search-field__clear"
-                aria-label="Clear search"
+                aria-label={t('home.clearSearch')}
                 onClick={() => onQueryChange('')}
               >
                 <Icon name="x" size={16} />
@@ -291,7 +330,7 @@ export function HomeView({
           <div
             className="filters"
             role="group"
-            aria-label="Filter by warranty status"
+            aria-label={t('filter.group')}
           >
             {STATUS_FILTERS.map((option) => (
               <button
@@ -301,7 +340,11 @@ export function HomeView({
                 aria-pressed={filter === option}
                 onClick={() => onFilterChange(option)}
               >
-                <span>{FILTER_LABELS[option]}</span>
+                <span>
+                  {option === 'all'
+                    ? t('filter.all')
+                    : filterLabel(option)}
+                </span>
                 <span className="filter-chip__count">{counts[option]}</span>
               </button>
             ))}
@@ -313,19 +356,16 @@ export function HomeView({
         </p>
 
         {counts.all === 0 ? (
-          <EmptyLedger />
+          <EmptyLedger onLoadSamples={onLoadSamples} samplesBusy={samplesBusy} />
         ) : visible.length === 0 ? (
           <div className="empty-ledger empty-ledger--search">
             <div className="empty-ledger__art empty-ledger__art--small" aria-hidden="true">
               <Icon name="search" size={30} />
             </div>
             <h3>{emptyMessage}</h3>
-            <p>
-              Try a different search, or clear the filters to see the whole
-              ledger again.
-            </p>
+            <p>{t('home.emptySearchBody')}</p>
             <button type="button" className="btn btn--primary" onClick={onResetFilters}>
-              Clear search &amp; filters
+              {t('home.clearFilters')}
             </button>
           </div>
         ) : (

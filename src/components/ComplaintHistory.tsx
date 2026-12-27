@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react';
+import { useI18n } from '../i18n';
 import {
   COMPLAINT_STATUSES,
-  COMPLAINT_STATUS_LABELS,
+  getComplaintStatusLabel,
 } from '../lib/complaints';
 import { formatLongDate } from '../lib/display';
 import { toLocalDateString } from '../lib/warranty';
 import type {
   Complaint,
   ComplaintStatus,
+  Language,
   Purchase,
 } from '../types';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -22,12 +24,12 @@ type ComplaintHistoryProps = {
   onNotify: (message: string) => void;
 };
 
-function formatLoggedDate(createdAt: string): string {
+function formatLoggedDate(createdAt: string, language: Language): string {
   const date = new Date(createdAt);
   if (Number.isNaN(date.getTime())) {
     return createdAt;
   }
-  return formatLongDate(toLocalDateString(date));
+  return formatLongDate(toLocalDateString(date), language);
 }
 
 function getErrorMessage(error: unknown, fallback: string): string {
@@ -44,6 +46,7 @@ export function ComplaintHistory({
   onDelete,
   onNotify,
 }: ComplaintHistoryProps) {
+  const { language, t } = useI18n();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -76,10 +79,7 @@ export function ComplaintHistory({
       await onUpdateStatus(complaint.id, nextStatus);
     } catch (error) {
       setStatusError(
-        getErrorMessage(
-          error,
-          'We couldn\u2019t update this complaint. Please try again.',
-        ),
+        getErrorMessage(error, t('complaints.updateError')),
       );
     } finally {
       setStatusBusyId(null);
@@ -114,23 +114,25 @@ export function ComplaintHistory({
     } catch (error) {
       setDeleting(false);
       setDeleteError(
-        getErrorMessage(
-          error,
-          'We couldn\u2019t delete this complaint. Please try again.',
-        ),
+        getErrorMessage(error, t('complaints.deleteError')),
       );
     }
   }
 
+  const countLabel =
+    ordered.length === 0
+      ? t('complaints.noneLogged')
+      : ordered.length === 1
+        ? t('complaints.countOne')
+        : t('complaints.countMany', { count: ordered.length });
+
   return (
     <section className="detail-card" aria-labelledby="complaints-title">
       <div className="detail-card__head">
-        <h2 id="complaints-title">Complaints</h2>
+        <h2 id="complaints-title">{t('complaints.title')}</h2>
         <span className="detail-card__aside">
           <Icon name="alert-triangle" size={14} />
-          {ordered.length === 0
-            ? 'None logged'
-            : `${ordered.length} ${ordered.length === 1 ? 'complaint' : 'complaints'}`}
+          {countLabel}
         </span>
       </div>
 
@@ -140,18 +142,15 @@ export function ComplaintHistory({
             <Icon name="chat" size={24} />
           </span>
           <div>
-            <strong>No complaints logged yet.</strong>
-            <p>
-              If something breaks, describe the fault and keep the message and
-              status here with the purchase.
-            </p>
+            <strong>{t('complaints.emptyTitle')}</strong>
+            <p>{t('complaints.emptyBody')}</p>
           </div>
           <a
             href={`#/broken/${encodeURIComponent(purchase.id)}`}
             className="btn btn--ghost btn--small"
           >
             <Icon name="alert-triangle" size={16} />
-            Something broke
+            {t('complaints.somethingBroke')}
           </a>
         </div>
       ) : (
@@ -170,27 +169,28 @@ export function ComplaintHistory({
                     <p className="complaint-item__date">
                       <Icon name="calendar" size={13} />
                       <time dateTime={complaint.createdAt}>
-                        {formatLoggedDate(complaint.createdAt)}
+                        {formatLoggedDate(complaint.createdAt, language)}
                       </time>
                     </p>
                     <p className="complaint-item__fault">{complaint.fault}</p>
                     <p className="complaint-item__started">
-                      Fault started{' '}
-                      {formatLongDate(complaint.startedDate)}
+                      {t('complaints.faultStarted', {
+                        date: formatLongDate(complaint.startedDate, language),
+                      })}
                     </p>
                   </div>
                   <span
                     className={`status-pill complaint-status complaint-status--${complaint.status}`}
                   >
                     <span className="status-pill__dot" aria-hidden="true" />
-                    {COMPLAINT_STATUS_LABELS[complaint.status]}
+                    {getComplaintStatusLabel(complaint.status, language)}
                   </span>
                 </div>
 
                 <div className="complaint-item__controls">
                   <div className="complaint-item__status">
                     <label htmlFor={statusId} className="micro-label">
-                      Status
+                      {t('complaints.statusLabel')}
                     </label>
                     <select
                       id={statusId}
@@ -207,7 +207,7 @@ export function ComplaintHistory({
                     >
                       {COMPLAINT_STATUSES.map((status) => (
                         <option key={status} value={status}>
-                          {COMPLAINT_STATUS_LABELS[status]}
+                          {getComplaintStatusLabel(status, language)}
                         </option>
                       ))}
                     </select>
@@ -223,7 +223,9 @@ export function ComplaintHistory({
                       }
                     >
                       <Icon name="file-text" size={15} />
-                      {expanded ? 'Hide message' : 'Reopen message'}
+                      {expanded
+                        ? t('complaints.hideMessage')
+                        : t('complaints.reopenMessage')}
                     </button>
                     <button
                       type="button"
@@ -231,7 +233,7 @@ export function ComplaintHistory({
                       onClick={() => openDeleteDialog(complaint)}
                     >
                       <Icon name="trash" size={15} />
-                      Delete
+                      {t('complaints.delete')}
                     </button>
                   </div>
                 </div>
@@ -265,16 +267,12 @@ export function ComplaintHistory({
         open={deleteTarget !== null}
         busy={deleting}
         error={deleteError}
-        title="Delete this complaint?"
-        description={
-          <>
-            <strong>{deleteTarget?.fault}</strong> and its saved message will be
-            removed from this purchase&rsquo;s history. This can&rsquo;t be
-            undone.
-          </>
-        }
-        confirmLabel="Delete complaint"
-        busyLabel="Deleting…"
+        title={t('complaints.deleteTitle')}
+        description={t('complaints.deleteBody', {
+          fault: deleteTarget?.fault ?? '',
+        })}
+        confirmLabel={t('complaints.deleteConfirm')}
+        busyLabel={t('complaints.deleting')}
         onCancel={closeDeleteDialog}
         onConfirm={() => void handleConfirmDelete()}
       />

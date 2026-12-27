@@ -1,4 +1,5 @@
 import type { WarrantyInfo } from '../types';
+import { translate, type Language } from './i18n';
 
 export const EXPIRING_SOON_DAYS = 30;
 
@@ -135,10 +136,42 @@ export function daysBetween(fromIso: string, toIso: string): number {
   return Math.round((toDay - fromDay) / MS_PER_DAY);
 }
 
+export function addDays(isoDate: string, days: number): string {
+  if (!isValidIsoDate(isoDate)) {
+    throw new RangeError(`Invalid ISO date: ${String(isoDate)}`);
+  }
+  if (typeof days !== 'number' || !Number.isFinite(days) || !Number.isInteger(days)) {
+    throw new RangeError(`Invalid day count: ${String(days)}`);
+  }
+  const parts = getIsoDateParts(isoDate);
+  if (!parts) {
+    throw new RangeError(`Invalid ISO date: ${String(isoDate)}`);
+  }
+  const shifted = new Date(
+    Date.UTC(parts.year, parts.month - 1, parts.day + days),
+  );
+  return formatIsoParts({
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth() + 1,
+    day: shifted.getUTCDate(),
+  });
+}
+
+function daysLeftLabel(daysLeft: number, language: Language): string {
+  if (daysLeft === 0) {
+    return translate(language, 'status.detail.expiresToday');
+  }
+  if (daysLeft === 1) {
+    return translate(language, 'status.detail.oneDayLeft');
+  }
+  return translate(language, 'status.detail.daysLeft', { days: daysLeft });
+}
+
 export function getWarrantyInfo(
   purchaseDate: string,
   warrantyMonths: number,
-  today: string = getTodayLocal()
+  today: string = getTodayLocal(),
+  language: Language = 'en',
 ): WarrantyInfo {
   const warrantyEnd = getWarrantyEndDate(purchaseDate, warrantyMonths);
   const daysLeft = daysBetween(today, warrantyEnd);
@@ -149,11 +182,13 @@ export function getWarrantyInfo(
       warrantyEnd,
       daysLeft,
       status: 'expired',
-      statusLabel: 'Expired',
+      statusLabel: translate(language, 'status.expired'),
       detailLabel:
         daysLeft === -1
-          ? 'Ended yesterday'
-          : `Ended ${Math.abs(daysLeft)} days ago`,
+          ? translate(language, 'status.detail.endedYesterday')
+          : translate(language, 'status.detail.endedDaysAgo', {
+              days: Math.abs(daysLeft),
+            }),
     };
   }
 
@@ -163,13 +198,8 @@ export function getWarrantyInfo(
       warrantyEnd,
       daysLeft,
       status: 'ending-soon',
-      statusLabel: 'Ending soon',
-      detailLabel:
-        daysLeft === 0
-          ? 'Expires today'
-          : daysLeft === 1
-            ? '1 day left'
-            : `${daysLeft} days left`,
+      statusLabel: translate(language, 'status.endingSoon'),
+      detailLabel: daysLeftLabel(daysLeft, language),
     };
   }
 
@@ -178,7 +208,7 @@ export function getWarrantyInfo(
     warrantyEnd,
     daysLeft,
     status: 'covered',
-    statusLabel: 'Covered',
-    detailLabel: daysLeft === 1 ? '1 day left' : `${daysLeft} days left`,
+    statusLabel: translate(language, 'status.covered'),
+    detailLabel: daysLeftLabel(daysLeft, language),
   };
 }

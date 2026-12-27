@@ -1,4 +1,5 @@
 import type {
+  Language,
   Purchase,
   PurchaseWithWarranty,
   StatusFilter,
@@ -22,12 +23,18 @@ function compareStrings(a: string, b: string): number {
 
 export function sortPurchasesByWarrantyEnd(
   purchases: readonly Purchase[],
-  today?: string
+  today?: string,
+  language: Language = 'en',
 ): PurchaseWithWarranty[] {
   return purchases
     .map((purchase) => ({
       ...purchase,
-      warranty: getWarrantyInfo(purchase.purchaseDate, purchase.warrantyMonths, today),
+      warranty: getWarrantyInfo(
+        purchase.purchaseDate,
+        purchase.warrantyMonths,
+        today,
+        language,
+      ),
     }))
     .sort((a, b) => {
       const aExpired = a.warranty.status === 'expired';
@@ -88,9 +95,10 @@ export function selectPurchases(
   purchases: readonly Purchase[],
   query: string,
   filter: StatusFilter,
-  today?: string
+  today?: string,
+  language: Language = 'en',
 ): PurchaseWithWarranty[] {
-  const sorted = sortPurchasesByWarrantyEnd(purchases, today);
+  const sorted = sortPurchasesByWarrantyEnd(purchases, today, language);
   const searched = searchPurchases(sorted, query);
   return filterPurchasesByStatus(searched, filter);
 }

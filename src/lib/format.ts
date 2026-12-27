@@ -44,7 +44,13 @@ export function formatBytes(bytes: number): string {
   return `${rounded} ${BYTE_UNITS[unitIndex]}`;
 }
 
-export function formatMonthCount(months: number): string {
+export function formatMonthCount(
+  months: number,
+  language: 'en' | 'hi' = 'en',
+): string {
+  if (language === 'hi') {
+    return `${months} ${months === 1 ? 'महीना' : 'महीने'}`;
+  }
   return pluralize(months, 'month');
 }
 

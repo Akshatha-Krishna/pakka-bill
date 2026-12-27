@@ -3,9 +3,21 @@ import type {
   Complaint,
   ComplaintInput,
   ComplaintStatus,
+  Language,
   Purchase,
   PurchaseFields,
 } from '../types';
+import { translate, type MessageKey } from './i18n';
+
+let currentLanguage: Language = 'en';
+
+export function setDatabaseLanguage(language: Language): void {
+  currentLanguage = language;
+}
+
+function dbMessage(key: MessageKey): string {
+  return translate(currentLanguage, key);
+}
 
 const DB_NAME = 'pakka-bill';
 const DB_VERSION = 2;
@@ -65,11 +77,7 @@ function openDatabase(): Promise<IDBPDatabase<PakkaBillDB>> {
       }
     },
     blocked() {
-      rejectBlocked?.(
-        new Error(
-          'Pakka Bill could not open its local database because another tab is blocking it. Close the other Pakka Bill tabs and try again.',
-        ),
-      );
+      rejectBlocked?.(new Error(dbMessage('db.openBlocked')));
     },
     blocking() {
       void dbPromise
@@ -93,7 +101,7 @@ function openDatabase(): Promise<IDBPDatabase<PakkaBillDB>> {
     void opening
       .then((database) => database.close())
       .catch(() => undefined);
-    throw toError(error, 'Pakka Bill could not open its local database.');
+    throw toError(error, dbMessage('db.openFailed'));
   });
 
   dbPromise = pending;
@@ -113,16 +121,14 @@ async function withDatabase<T>(
 }
 
 export async function listPurchases(): Promise<Purchase[]> {
-  return withDatabase(
-    'Pakka Bill could not load your purchases from local storage.',
-    (db) => db.getAll(PURCHASE_STORE),
+  return withDatabase(dbMessage('db.loadPurchases'), (db) =>
+    db.getAll(PURCHASE_STORE),
   );
 }
 
 export async function getPurchase(id: string): Promise<Purchase | undefined> {
-  return withDatabase(
-    'Pakka Bill could not load that purchase from local storage.',
-    (db) => db.get(PURCHASE_STORE, id),
+  return withDatabase(dbMessage('db.loadPurchase'), (db) =>
+    db.get(PURCHASE_STORE, id),
   );
 }
 
@@ -138,7 +144,7 @@ export async function createPurchase(
   };
 
   await withDatabase(
-    'Pakka Bill could not save the purchase to local storage.',
+    dbMessage('db.savePurchase'),
     async (db) => {
       await db.add(PURCHASE_STORE, purchase);
     },
@@ -152,7 +158,7 @@ export async function updatePurchase(
   fields: PurchaseFields,
 ): Promise<Purchase> {
   return withDatabase(
-    'Pakka Bill could not update the purchase in local storage.',
+    dbMessage('db.updatePurchase'),
     async (db) => {
       const tx = db.transaction(PURCHASE_STORE, 'readwrite');
       const store = tx.objectStore(PURCHASE_STORE);
@@ -160,7 +166,7 @@ export async function updatePurchase(
       try {
         const existing = await store.get(id);
         if (!existing) {
-          throw new Error('Purchase not found.');
+          throw new Error(dbMessage('db.purchaseNotFound'));
         }
 
         const updated: Purchase = {
@@ -183,7 +189,7 @@ export async function updatePurchase(
 
 export async function deletePurchase(id: string): Promise<void> {
   await withDatabase(
-    'Pakka Bill could not delete the purchase from local storage.',
+    dbMessage('db.deletePurchase'),
     async (db) => {
       const tx = db.transaction([PURCHASE_STORE, COMPLAINT_STORE], 'readwrite');
       const purchaseStore = tx.objectStore(PURCHASE_STORE);
@@ -207,23 +213,20 @@ export async function deletePurchase(id: string): Promise<void> {
 }
 
 export async function listComplaints(): Promise<Complaint[]> {
-  return withDatabase(
-    'Pakka Bill could not load your complaints from local storage.',
-    (db) => db.getAll(COMPLAINT_STORE),
+  return withDatabase(dbMessage('db.loadComplaints'), (db) =>
+    db.getAll(COMPLAINT_STORE),
   );
 }
 
 export async function listComplaintsByPurchase(
   purchaseId: string,
 ): Promise<Complaint[]> {
-  return withDatabase(
-    'Pakka Bill could not load complaints for this purchase from local storage.',
-    (db) =>
-      db.getAllFromIndex(
-        COMPLAINT_STORE,
-        COMPLAINT_BY_PURCHASE_INDEX,
-        purchaseId,
-      ),
+  return withDatabase(dbMessage('db.loadPurchaseComplaints'), (db) =>
+    db.getAllFromIndex(
+      COMPLAINT_STORE,
+      COMPLAINT_BY_PURCHASE_INDEX,
+      purchaseId,
+    ),
   );
 }
 
@@ -244,7 +247,7 @@ export async function createComplaint(
   };
 
   await withDatabase(
-    'Pakka Bill could not save the complaint to local storage.',
+    dbMessage('db.saveComplaint'),
     async (db) => {
       await db.add(COMPLAINT_STORE, complaint);
     },
@@ -258,7 +261,7 @@ export async function updateComplaintStatus(
   status: ComplaintStatus,
 ): Promise<Complaint> {
   return withDatabase(
-    'Pakka Bill could not update the complaint in local storage.',
+    dbMessage('db.updateComplaint'),
     async (db) => {
       const tx = db.transaction(COMPLAINT_STORE, 'readwrite');
       const store = tx.objectStore(COMPLAINT_STORE);
@@ -266,7 +269,7 @@ export async function updateComplaintStatus(
       try {
         const existing = await store.get(id);
         if (!existing) {
-          throw new Error('Complaint not found.');
+          throw new Error(dbMessage('db.complaintNotFound'));
         }
 
         const updated: Complaint = {
@@ -288,9 +291,99 @@ export async function updateComplaintStatus(
 
 export async function deleteComplaint(id: string): Promise<void> {
   await withDatabase(
-    'Pakka Bill could not delete the complaint from local storage.',
+    dbMessage('db.deleteComplaint'),
     async (db) => {
       await db.delete(COMPLAINT_STORE, id);
+    },
+  );
+}
+
+export type ImportMode = 'merge' | 'replace';
+
+export type ImportResult = {
+  purchases: number;
+  complaints: number;
+};
+
+export async function importData(
+  mode: ImportMode,
+  data: { purchases: readonly Purchase[]; complaints: readonly Complaint[] },
+): Promise<ImportResult> {
+  return withDatabase(
+    dbMessage('db.restoreBackup'),
+    async (db) => {
+      const tx = db.transaction([PURCHASE_STORE, COMPLAINT_STORE], 'readwrite');
+      const purchaseStore = tx.objectStore(PURCHASE_STORE);
+      const complaintStore = tx.objectStore(COMPLAINT_STORE);
+
+      try {
+        if (mode === 'replace') {
+          await Promise.all([
+            purchaseStore.clear(),
+            complaintStore.clear(),
+          ]);
+        }
+        const writes: Array<Promise<unknown>> = [
+          ...data.purchases.map(async (purchase) => {
+            await purchaseStore.put(purchase);
+          }),
+          ...data.complaints.map(async (complaint) => {
+            await complaintStore.put(complaint);
+          }),
+        ];
+        await Promise.all(writes);
+        await tx.done;
+      } catch (error) {
+        try {
+          tx.abort();
+        } catch {
+          // The transaction may already be aborted by a failed request.
+        }
+        await tx.done.catch(() => undefined);
+        throw error;
+      }
+
+      return {
+        purchases: data.purchases.length,
+        complaints: data.complaints.length,
+      };
+    },
+  );
+}
+
+export type DeleteSampleResult = {
+  purchases: number;
+  complaints: number;
+};
+
+export async function deleteSampleData(): Promise<DeleteSampleResult> {
+  return withDatabase(
+    dbMessage('db.removeSamples'),
+    async (db) => {
+      const tx = db.transaction([PURCHASE_STORE, COMPLAINT_STORE], 'readwrite');
+      const purchaseStore = tx.objectStore(PURCHASE_STORE);
+      const complaintStore = tx.objectStore(COMPLAINT_STORE);
+
+      try {
+        const allPurchases = await purchaseStore.getAll();
+        const samples = allPurchases.filter((purchase) => purchase.isSample);
+        let complaintCount = 0;
+        for (const sample of samples) {
+          const related = await complaintStore
+            .index(COMPLAINT_BY_PURCHASE_INDEX)
+            .getAll(sample.id);
+          for (const complaint of related) {
+            await complaintStore.delete(complaint.id);
+            complaintCount += 1;
+          }
+          await purchaseStore.delete(sample.id);
+        }
+        await tx.done;
+        return { purchases: samples.length, complaints: complaintCount };
+      } catch (error) {
+        await tx.done.catch(() => undefined);
+        throw error;
+      }
     },
   );
 }

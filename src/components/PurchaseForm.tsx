@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { useI18n } from '../i18n';
 import type { DragEvent, FormEvent, ReactNode } from 'react';
 import { formatLongDate } from '../lib/display';
 import { formatBytes } from '../lib/format';
@@ -20,17 +21,17 @@ import { Icon } from './Icon';
 
 const QUICK_MONTHS = [3, 6, 12, 24] as const;
 
-const CATEGORY_SUGGESTIONS = [
-  'Electronics',
-  'Mobile & Tablet',
-  'Appliance',
-  'Kitchen',
-  'Furniture',
-  'Fashion',
-  'Vehicle',
-  'Fitness',
-  'Other',
-];
+const CATEGORY_SUGGESTION_KEYS = [
+  'category.electronics',
+  'category.mobile',
+  'category.appliance',
+  'category.kitchen',
+  'category.furniture',
+  'category.fashion',
+  'category.vehicle',
+  'category.fitness',
+  'category.other',
+] as const;
 
 const FIELD_ORDER: PurchaseFormField[] = [
   'itemName',
@@ -129,6 +130,7 @@ export function PurchaseForm({
   cancelHref,
   onSave,
 }: PurchaseFormProps) {
+  const { language, t } = useI18n();
   const [values, setValues] = useState<PurchaseFormValues>(() =>
     toFormValues(initial),
   );
@@ -152,11 +154,11 @@ export function PurchaseForm({
       return null;
     }
     try {
-      return getWarrantyInfo(purchaseDate, months, today);
+      return getWarrantyInfo(purchaseDate, months, today, language);
     } catch {
       return null;
     }
-  }, [values.purchaseDate, values.warrantyMonths, today]);
+  }, [values.purchaseDate, values.warrantyMonths, today, language]);
 
   function clearError(field: PurchaseFormField) {
     setErrors((previous) => {
@@ -182,7 +184,7 @@ export function PurchaseForm({
     if (!file) {
       return;
     }
-    const message = validateBillFile(file);
+    const message = validateBillFile(file, language);
     if (message) {
       setBillError(message);
       return;
@@ -196,7 +198,7 @@ export function PurchaseForm({
       setBillError(
         error instanceof Error
           ? error.message
-          : 'That file could not be attached. Please choose another one.',
+          : t('form.billAttachError'),
       );
     }
   }
@@ -246,7 +248,7 @@ export function PurchaseForm({
       return;
     }
 
-    const nextErrors = validatePurchaseForm(values);
+    const nextErrors = validatePurchaseForm(values, language);
     if (billError && !bill) {
       nextErrors.bill = billError;
     }
@@ -268,7 +270,7 @@ export function PurchaseForm({
       const message =
         error instanceof Error && error.message.trim() !== ''
           ? error.message
-          : 'Something went wrong while saving. Please try again.';
+          : t('form.errorFallback');
       setErrors({ form: message });
       setSaving(false);
       window.setTimeout(() => document.getElementById('form-error')?.focus(), 0);
@@ -284,14 +286,14 @@ export function PurchaseForm({
   return (
     <div className="form-page">
       <header className="page-heading">
-        <p className="eyebrow">{isEdit ? 'Edit entry' : 'New entry'}</p>
+        <p className="eyebrow">
+          {isEdit ? t('form.eyebrowEdit') : t('form.eyebrowNew')}
+        </p>
         <h1 id="form-title">
-          {isEdit ? 'Edit this purchase' : 'Add a purchase'}
+          {isEdit ? t('form.titleEdit') : t('form.titleNew')}
         </h1>
         <p>
-          {isEdit
-            ? 'Update the details or swap out the bill. Everything stays on this device.'
-            : 'Only the item name, purchase date and warranty length are required. Add the rest when you have it handy.'}
+          {isEdit ? t('form.ledeEdit') : t('form.ledeNew')}
         </p>
       </header>
 
@@ -311,7 +313,7 @@ export function PurchaseForm({
             >
               <Icon name="alert-circle" size={20} />
               <div>
-                <strong>We couldn&rsquo;t save this purchase.</strong>
+                <strong>{t('form.errorTitle')}</strong>
                 <p>{errors.form}</p>
               </div>
             </div>
@@ -323,15 +325,15 @@ export function PurchaseForm({
                 01
               </span>
               <div>
-                <h2 id="section-purchase">The purchase</h2>
-                <p>What did you buy, and where did you buy it?</p>
+                <h2 id="section-purchase">{t('form.sectionPurchase')}</h2>
+                <p>{t('form.sectionPurchaseSub')}</p>
               </div>
             </div>
 
             <div className="field-grid">
               <Field
                 id="itemName"
-                label="Item name"
+                label={t('form.itemName')}
                 required
                 error={errors.itemName}
                 className="field--full"
@@ -344,7 +346,7 @@ export function PurchaseForm({
                   value={values.itemName}
                   onChange={(event) => updateValue('itemName', event.target.value)}
                   maxLength={FIELD_LIMITS.itemName}
-                  placeholder="e.g. Sony WH-1000XM5 headphones"
+                  placeholder={t('form.itemNamePlaceholder')}
                   autoComplete="off"
                   aria-required="true"
                   aria-invalid={Boolean(errors.itemName) || undefined}
@@ -354,7 +356,7 @@ export function PurchaseForm({
 
               <Field
                 id="category"
-                label="Category"
+                label={t('form.category')}
                 error={errors.category}
               >
                 <input
@@ -366,19 +368,19 @@ export function PurchaseForm({
                   value={values.category}
                   onChange={(event) => updateValue('category', event.target.value)}
                   maxLength={FIELD_LIMITS.category}
-                  placeholder="e.g. Electronics"
+                  placeholder={t('form.categoryPlaceholder')}
                   autoComplete="off"
                   aria-invalid={Boolean(errors.category) || undefined}
                   aria-describedby={errors.category ? 'category-error' : undefined}
                 />
                 <datalist id="category-options">
-                  {CATEGORY_SUGGESTIONS.map((category) => (
-                    <option key={category} value={category} />
+                  {CATEGORY_SUGGESTION_KEYS.map((key) => (
+                    <option key={key} value={t(key)} />
                   ))}
                 </datalist>
               </Field>
 
-              <Field id="brand" label="Brand" error={errors.brand}>
+              <Field id="brand" label={t('form.brand')} error={errors.brand}>
                 <input
                   id="brand"
                   name="brand"
@@ -387,14 +389,14 @@ export function PurchaseForm({
                   value={values.brand}
                   onChange={(event) => updateValue('brand', event.target.value)}
                   maxLength={FIELD_LIMITS.brand}
-                  placeholder="e.g. Sony"
+                  placeholder={t('form.brandPlaceholder')}
                   autoComplete="off"
                   aria-invalid={Boolean(errors.brand) || undefined}
                   aria-describedby={errors.brand ? 'brand-error' : undefined}
                 />
               </Field>
 
-              <Field id="shop" label="Shop" error={errors.shop}>
+              <Field id="shop" label={t('form.shop')} error={errors.shop}>
                 <input
                   id="shop"
                   name="shop"
@@ -403,7 +405,7 @@ export function PurchaseForm({
                   value={values.shop}
                   onChange={(event) => updateValue('shop', event.target.value)}
                   maxLength={FIELD_LIMITS.shop}
-                  placeholder="e.g. Croma, Bengaluru"
+                  placeholder={t('form.shopPlaceholder')}
                   autoComplete="off"
                   aria-invalid={Boolean(errors.shop) || undefined}
                   aria-describedby={errors.shop ? 'shop-error' : undefined}
@@ -412,7 +414,7 @@ export function PurchaseForm({
 
               <Field
                 id="purchaseDate"
-                label="Purchase date"
+                label={t('form.purchaseDate')}
                 required
                 error={errors.purchaseDate}
               >
@@ -433,7 +435,7 @@ export function PurchaseForm({
                 />
               </Field>
 
-              <Field id="price" label="Price (₹)" error={errors.price}>
+              <Field id="price" label={t('form.price')} error={errors.price}>
                 <div
                   className={`input-affix ${errors.price ? 'has-error' : ''}`.trim()}
                 >
@@ -465,18 +467,15 @@ export function PurchaseForm({
                 02
               </span>
               <div>
-                <h2 id="section-warranty">The warranty</h2>
-                <p>
-                  We add calendar months to the purchase date and clamp to the
-                  last day of shorter months.
-                </p>
+                <h2 id="section-warranty">{t('form.sectionWarranty')}</h2>
+                <p>{t('form.sectionWarrantySub')}</p>
               </div>
             </div>
 
             <div className="field-grid">
               <Field
                 id="warrantyMonths"
-                label="Warranty length (months)"
+                label={t('form.warrantyMonths')}
                 required
                 error={errors.warrantyMonths}
                 className="field--full"
@@ -507,7 +506,7 @@ export function PurchaseForm({
                   <div
                     className="quick-chips"
                     role="group"
-                    aria-label="Quick warranty lengths"
+                    aria-label={t('form.quickAria')}
                   >
                     {QUICK_MONTHS.map((months) => (
                       <button
@@ -523,7 +522,7 @@ export function PurchaseForm({
                           updateValue('warrantyMonths', String(months))
                         }
                       >
-                        {months} mo
+                        {t('form.monthsShort', { months })}
                       </button>
                     ))}
                   </div>
@@ -543,10 +542,12 @@ export function PurchaseForm({
                       <div>
                         <span className="micro-label">
                           {preview.status === 'expired'
-                            ? 'Warranty ended'
-                            : 'Covered through'}
+                            ? t('status.warrantyEnded')
+                            : t('status.coveredThrough')}
                         </span>
-                        <strong>{formatLongDate(preview.warrantyEnd)}</strong>
+                        <strong>
+                          {formatLongDate(preview.warrantyEnd, language)}
+                        </strong>
                       </div>
                       <span
                         className={`end-preview__badge is-${preview.status}`}
@@ -555,17 +556,14 @@ export function PurchaseForm({
                       </span>
                     </div>
                   ) : (
-                    <p>
-                      Pick a purchase date and warranty length to see when cover
-                      ends.
-                    </p>
+                    <p>{t('form.previewEmpty')}</p>
                   )}
                 </div>
               </div>
 
               <Field
                 id="serialNumber"
-                label="Serial number"
+                label={t('form.serialNumber')}
                 error={errors.serialNumber}
               >
                 <input
@@ -578,7 +576,7 @@ export function PurchaseForm({
                     updateValue('serialNumber', event.target.value)
                   }
                   maxLength={FIELD_LIMITS.serialNumber}
-                  placeholder="e.g. SN-4821-A7"
+                  placeholder={t('form.serialPlaceholder')}
                   autoComplete="off"
                   autoCapitalize="characters"
                   spellCheck={false}
@@ -591,7 +589,7 @@ export function PurchaseForm({
 
               <Field
                 id="supportContact"
-                label="Support phone or email"
+                label={t('form.supportContact')}
                 error={errors.supportContact}
               >
                 <input
@@ -604,7 +602,7 @@ export function PurchaseForm({
                     updateValue('supportContact', event.target.value)
                   }
                   maxLength={FIELD_LIMITS.supportContact}
-                  placeholder="e.g. 1800 123 4567 or care@brand.in"
+                  placeholder={t('form.supportPlaceholder')}
                   autoComplete="off"
                   aria-invalid={Boolean(errors.supportContact) || undefined}
                   aria-describedby={
@@ -615,7 +613,7 @@ export function PurchaseForm({
 
               <Field
                 id="notes"
-                label="Notes"
+                label={t('form.notes')}
                 error={errors.notes}
                 className="field--full"
                 labelAside={
@@ -632,7 +630,7 @@ export function PurchaseForm({
                   value={values.notes}
                   onChange={(event) => updateValue('notes', event.target.value)}
                   maxLength={FIELD_LIMITS.notes}
-                  placeholder="Return window, replacement details, repair history…"
+                  placeholder={t('form.notesPlaceholder')}
                   aria-invalid={Boolean(errors.notes) || undefined}
                   aria-describedby={errors.notes ? 'notes-error' : undefined}
                 />
@@ -646,11 +644,8 @@ export function PurchaseForm({
                 03
               </span>
               <div>
-                <h2 id="section-bill">The bill</h2>
-                <p>
-                  Keep the proof with the purchase. The file is saved only in
-                  this browser.
-                </p>
+                <h2 id="section-bill">{t('form.sectionBill')}</h2>
+                <p>{t('form.sectionBillSub')}</p>
               </div>
             </div>
 
@@ -679,7 +674,8 @@ export function PurchaseForm({
                   <div className="bill-attached__info">
                     <strong title={bill.name}>{bill.name}</strong>
                     <span>
-                      {billTypeLabel(bill.type)} &middot; {formatBytes(bill.size)}
+                      {billTypeLabel(bill.type, language)} &middot;{' '}
+                      {formatBytes(bill.size)}
                     </span>
                   </div>
                   <div className="bill-attached__actions">
@@ -688,7 +684,7 @@ export function PurchaseForm({
                       className="btn btn--ghost btn--small"
                     >
                       <Icon name="upload" size={15} />
-                      Replace
+                      {t('form.replace')}
                     </label>
                     <button
                       type="button"
@@ -696,7 +692,7 @@ export function PurchaseForm({
                       onClick={removeBill}
                     >
                       <Icon name="trash" size={15} />
-                      Remove
+                      {t('form.remove')}
                     </button>
                   </div>
                 </div>
@@ -707,12 +703,10 @@ export function PurchaseForm({
                   </span>
                   <span className="upload__copy">
                     <strong>
-                      Drop a bill here, or{' '}
-                      <span className="upload__browse">browse files</span>
+                      {t('form.uploadPrompt')}
+                      <span className="upload__browse">{t('form.uploadBrowse')}</span>
                     </strong>
-                    <span id="bill-hint">
-                      JPG, PNG, WebP, GIF, HEIC or PDF &middot; up to 12 MB
-                    </span>
+                    <span id="bill-hint">{t('form.uploadHint')}</span>
                   </span>
                 </label>
               )}
@@ -728,7 +722,7 @@ export function PurchaseForm({
 
           <div className="form-actions">
             <a href={cancelHref} className="btn btn--ghost">
-              Cancel
+              {t('form.cancel')}
             </a>
             <button
               type="submit"
@@ -739,12 +733,12 @@ export function PurchaseForm({
               {saving ? (
                 <>
                   <span className="spinner" aria-hidden="true" />
-                  Saving…
+                  {t('form.saving')}
                 </>
               ) : (
                 <>
                   <Icon name={isEdit ? 'check' : 'plus'} size={18} />
-                  {isEdit ? 'Save changes' : 'Save purchase'}
+                  {isEdit ? t('form.saveChanges') : t('form.savePurchase')}
                 </>
               )}
             </button>

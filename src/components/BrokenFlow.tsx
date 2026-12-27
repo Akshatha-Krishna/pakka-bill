@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
+import { useI18n } from '../i18n';
 import {
   COMPLAINT_LANGUAGES,
   buildComplaintMessage,
+  getBrokenSectionNumbers,
   getComplaintCoverage,
   validateFaultDate,
 } from '../lib/complaints';
@@ -52,16 +54,18 @@ export function BrokenFlow({
   onSaveComplaint,
   onNotify,
 }: BrokenFlowProps) {
+  const { language, t } = useI18n();
   const fixedItem = initialPurchaseId !== undefined;
   const pickerPurchases = useMemo(() => sortPickerPurchases(purchases), [purchases]);
   const [selectedId, setSelectedId] = useState(initialPurchaseId ?? '');
   const [fault, setFault] = useState('');
   const [startedDate, setStartedDate] = useState('');
-  const [language, setLanguage] = useState<ComplaintLanguage>('en');
-  const [messageOverride, setMessageOverride] = useState<string | null>(null);
-  const [pendingLanguage, setPendingLanguage] = useState<ComplaintLanguage | null>(
-    null,
+  const [messageLanguage, setMessageLanguage] = useState<ComplaintLanguage>(
+    language,
   );
+  const [messageOverride, setMessageOverride] = useState<string | null>(null);
+  const [pendingLanguage, setPendingLanguage] =
+    useState<ComplaintLanguage | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saving, setSaving] = useState(false);
 
@@ -70,15 +74,15 @@ export function BrokenFlow({
   const dateError = purchase
     ? startedDate === ''
       ? null
-      : validateFaultDate(startedDate, purchase.purchaseDate, today)
+      : validateFaultDate(startedDate, purchase.purchaseDate, today, language)
     : null;
 
   const coverage = useMemo(
     () =>
       purchase
-        ? getComplaintCoverage(purchase, startedDate, today)
+        ? getComplaintCoverage(purchase, startedDate, today, language)
         : null,
-    [purchase, startedDate, today],
+    [purchase, startedDate, today, language],
   );
 
   const template = useMemo(() => {
@@ -95,14 +99,17 @@ export function BrokenFlow({
       purchase,
       fault,
       startedDate,
-      language,
+      language: messageLanguage,
       today,
     });
-  }, [purchase, fault, startedDate, language, today]);
+  }, [purchase, fault, startedDate, messageLanguage, today]);
 
   const effectiveMessage = messageOverride ?? template ?? '';
   const isEdited =
     messageOverride !== null && messageOverride !== template;
+
+  const hasCoverage = Boolean(purchase && coverage);
+  const sectionNumbers = getBrokenSectionNumbers(hasCoverage);
 
   function clearError(field: keyof FieldErrors) {
     setErrors((previous) => {
@@ -138,14 +145,14 @@ export function BrokenFlow({
   }
 
   function requestLanguage(next: ComplaintLanguage) {
-    if (next === language) {
+    if (next === messageLanguage) {
       return;
     }
     if (isEdited) {
       setPendingLanguage(next);
       return;
     }
-    setLanguage(next);
+    setMessageLanguage(next);
     setMessageOverride(null);
   }
 
@@ -153,7 +160,7 @@ export function BrokenFlow({
     if (pendingLanguage === null) {
       return;
     }
-    setLanguage(pendingLanguage);
+    setMessageLanguage(pendingLanguage);
     setMessageOverride(null);
     setPendingLanguage(null);
   }
@@ -166,22 +173,22 @@ export function BrokenFlow({
 
     const nextErrors: FieldErrors = {};
     if (!purchase) {
-      nextErrors.item = 'Choose the item that broke.';
+      nextErrors.item = t('broken.itemRequired');
     }
     if (fault.trim() === '') {
-      nextErrors.fault = 'Describe what is wrong with the item.';
+      nextErrors.fault = t('broken.faultRequired');
     } else if (fault.trim().length > MAX_FAULT_LENGTH) {
-      nextErrors.fault = `Keep the fault description to ${MAX_FAULT_LENGTH} characters or fewer.`;
+      nextErrors.fault = t('broken.faultMax', { max: MAX_FAULT_LENGTH });
     }
     const nextDateError = purchase
-      ? validateFaultDate(startedDate, purchase.purchaseDate, today)
-      : 'Choose the item first.';
+      ? validateFaultDate(startedDate, purchase.purchaseDate, today, language)
+      : t('broken.chooseItemFirst');
     if (nextDateError) {
       nextErrors.startedDate = nextDateError;
     }
     const messageText = effectiveMessage.trim();
     if (purchase && messageText === '') {
-      nextErrors.message = 'Add a message to save with this complaint.';
+      nextErrors.message = t('broken.messageRequired');
     }
 
     const firstInvalid = (
@@ -213,7 +220,7 @@ export function BrokenFlow({
         fault: fault.trim(),
         startedDate: startedDate.trim(),
         message: messageText,
-        language,
+        language: messageLanguage,
         status: 'open',
       });
     } catch (error) {
@@ -222,7 +229,7 @@ export function BrokenFlow({
         form:
           error instanceof Error && error.message.trim() !== ''
             ? error.message
-            : 'Something went wrong while saving the complaint. Please try again.',
+            : t('broken.saveErrorFallback'),
       });
       window.setTimeout(() => document.getElementById('complaint-form-error')?.focus(), 0);
     }
@@ -243,22 +250,19 @@ export function BrokenFlow({
     return (
       <div className="form-page broken-page">
         <header className="page-heading">
-          <p className="eyebrow">Something broke</p>
-          <h1 id="broken-title">Something broke</h1>
-          <p>
-            Save the purchase first, then you can log what went wrong and build
-            a complaint message.
-          </p>
+          <p className="eyebrow">{t('broken.eyebrow')}</p>
+          <h1 id="broken-title">{t('broken.title')}</h1>
+          <p>{t('broken.emptyLede')}</p>
         </header>
         <div className="empty-ledger">
           <div className="empty-ledger__art empty-ledger__art--small" aria-hidden="true">
             <Icon name="alert-triangle" size={30} />
           </div>
-          <h3>No purchases to complain about yet.</h3>
-          <p>Add the item and its warranty length to start a complaint.</p>
+          <h3>{t('broken.emptyTitle')}</h3>
+          <p>{t('broken.emptyBody')}</p>
           <a className="btn btn--primary" href="#/new">
             <Icon name="plus" size={18} />
-            Add a purchase
+            {t('app.addPurchase')}
           </a>
         </div>
       </div>
@@ -268,12 +272,9 @@ export function BrokenFlow({
   return (
     <div className="form-page broken-page">
       <header className="page-heading">
-        <p className="eyebrow">Something broke</p>
-        <h1 id="broken-title">Tell us what went wrong</h1>
-        <p>
-          Pick the item, describe the fault and check whether it is covered
-          today. We&rsquo;ll turn it into a message you can edit and send.
-        </p>
+        <p className="eyebrow">{t('broken.eyebrow')}</p>
+        <h1 id="broken-title">{t('broken.titleAlt')}</h1>
+        <p>{t('broken.lede')}</p>
       </header>
 
       <form
@@ -292,7 +293,7 @@ export function BrokenFlow({
             >
               <Icon name="alert-circle" size={20} />
               <div>
-                <strong>We couldn&rsquo;t save this complaint.</strong>
+                <strong>{t('broken.saveErrorTitle')}</strong>
                 <p>{errors.form}</p>
               </div>
             </div>
@@ -301,28 +302,30 @@ export function BrokenFlow({
           <section className="form-section" aria-labelledby="section-fault">
             <div className="form-section__head">
               <span className="section-index" aria-hidden="true">
-                01
+                {sectionNumbers.fault}
               </span>
               <div>
-                <h2 id="section-fault">The fault</h2>
-                <p>Which item broke, what happened, and when did it start?</p>
+                <h2 id="section-fault">{t('broken.sectionFault')}</h2>
+                <p>{t('broken.sectionFaultSub')}</p>
               </div>
             </div>
 
             <div className="field-grid">
               {fixedItem && purchase ? (
                 <div className="field field--full">
-                  <span className="field__label">Item</span>
+                  <span className="field__label">{t('broken.item')}</span>
                   <div className="broken-item">
                     <div className="broken-item__copy">
                       <strong>{purchase.itemName}</strong>
                       <span>
-                        Bought {formatLongDate(purchase.purchaseDate)}
-                        {purchase.shop ? ` at ${purchase.shop}` : ''}
+                        {t('broken.bought', {
+                          date: formatLongDate(purchase.purchaseDate, language),
+                        })}
+                        {purchase.shop ? ` · ${purchase.shop}` : ''}
                       </span>
                     </div>
                     <a className="btn btn--ghost btn--small" href="#/broken">
-                      Change item
+                      {t('broken.changeItem')}
                     </a>
                   </div>
                   {errors.item && (
@@ -335,7 +338,7 @@ export function BrokenFlow({
               ) : (
                 <div className="field field--full">
                   <label htmlFor="complaint-item" className="field__label">
-                    Item
+                    {t('broken.item')}
                     <span className="field__required" aria-hidden="true">
                       *
                     </span>
@@ -350,7 +353,7 @@ export function BrokenFlow({
                     aria-invalid={Boolean(errors.item) || undefined}
                     aria-describedby={errors.item ? 'complaint-item-error' : undefined}
                   >
-                    <option value="">Choose an item</option>
+                    <option value="">{t('broken.chooseItem')}</option>
                     {pickerPurchases.map((item) => (
                       <option key={item.id} value={item.id}>
                         {item.itemName}
@@ -370,7 +373,7 @@ export function BrokenFlow({
               <div className="field field--full">
                 <div className="field__label-row">
                   <label htmlFor="fault" className="field__label">
-                    What is wrong?
+                    {t('broken.whatWrong')}
                     <span className="field__required" aria-hidden="true">
                       *
                     </span>
@@ -387,7 +390,7 @@ export function BrokenFlow({
                   value={fault}
                   onChange={(event) => handleFaultChange(event.target.value)}
                   maxLength={MAX_FAULT_LENGTH}
-                  placeholder="e.g. The screen flickers and turns off on its own."
+                  placeholder={t('broken.faultPlaceholder')}
                   aria-required="true"
                   aria-invalid={Boolean(errors.fault) || undefined}
                   aria-describedby={errors.fault ? 'fault-error' : undefined}
@@ -402,7 +405,7 @@ export function BrokenFlow({
 
               <div className="field field--full">
                 <label htmlFor="startedDate" className="field__label">
-                  When did the fault start?
+                  {t('broken.whenStarted')}
                   <span className="field__required" aria-hidden="true">
                     *
                   </span>
@@ -432,8 +435,9 @@ export function BrokenFlow({
                 )}
                 {purchase && !dateError && startedDate === '' && !errors.startedDate && (
                   <p className="field__hint">
-                    It cannot be in the future or before the purchase date (
-                    {formatLongDate(purchase.purchaseDate)}).
+                    {t('broken.dateHint', {
+                      date: formatLongDate(purchase.purchaseDate, language),
+                    })}
                   </p>
                 )}
               </div>
@@ -444,11 +448,11 @@ export function BrokenFlow({
             <section className="form-section" aria-labelledby="section-coverage">
               <div className="form-section__head">
                 <span className="section-index" aria-hidden="true">
-                  02
+                  {sectionNumbers.coverage}
                 </span>
                 <div>
-                  <h2 id="section-coverage">Coverage today</h2>
-                  <p>Whether the warranty still covers this item right now.</p>
+                  <h2 id="section-coverage">{t('broken.sectionCoverage')}</h2>
+                  <p>{t('broken.sectionCoverageSub')}</p>
                 </div>
               </div>
 
@@ -467,22 +471,30 @@ export function BrokenFlow({
                     }`}
                   >
                     <span className="status-pill__dot" aria-hidden="true" />
-                    {coverage.coveredToday ? 'Covered today' : 'Not covered today'}
+                    {coverage.coveredToday
+                      ? t('broken.coveredToday')
+                      : t('broken.notCoveredToday')}
                   </span>
                   {coverage.coveredToday && coverage.warranty.status === 'ending-soon' && (
                     <span className="coverage-card__note">
-                      Ending soon, but still covered today
+                      {t('broken.endingSoonNote')}
                     </span>
                   )}
                 </div>
 
                 <dl className="coverage-card__stats">
                   <div>
-                    <dt>{coverage.coveredToday ? 'Covered through' : 'Warranty ended'}</dt>
-                    <dd>{formatLongDate(coverage.warranty.warrantyEnd)}</dd>
+                    <dt>
+                      {coverage.coveredToday
+                        ? t('status.coveredThrough')
+                        : t('status.warrantyEnded')}
+                    </dt>
+                    <dd>
+                      {formatLongDate(coverage.warranty.warrantyEnd, language)}
+                    </dd>
                   </div>
                   <div>
-                    <dt>Days left</dt>
+                    <dt>{t('broken.daysLeft')}</dt>
                     <dd>
                       {coverage.coveredToday ? Math.max(0, coverage.daysLeft) : 0}
                       <span className="coverage-card__sub">
@@ -498,9 +510,13 @@ export function BrokenFlow({
                   <p className="coverage-card__notice">
                     <Icon name="info" size={16} />
                     <span>
-                      The fault started on {formatLongDate(startedDate)}, while
-                      the item was still covered. The warranty has since ended
-                      on {formatLongDate(coverage.warranty.warrantyEnd)}.
+                      {t('broken.startedWhileCovered', {
+                        start: formatLongDate(startedDate, language),
+                        end: formatLongDate(
+                          coverage.warranty.warrantyEnd,
+                          language,
+                        ),
+                      })}
                     </span>
                   </p>
                 )}
@@ -511,29 +527,27 @@ export function BrokenFlow({
           <section className="form-section" aria-labelledby="section-message">
             <div className="form-section__head">
               <span className="section-index" aria-hidden="true">
-                03
+                {sectionNumbers.message}
               </span>
               <div>
-                <h2 id="section-message">Your message</h2>
-                <p>
-                  Edit the draft before sending. Nothing is sent automatically.
-                </p>
+                <h2 id="section-message">{t('broken.sectionMessage')}</h2>
+                <p>{t('broken.sectionMessageSub')}</p>
               </div>
             </div>
 
             <div
               className="language-switch"
               role="group"
-              aria-label="Message language"
+              aria-label={t('broken.messageLanguage')}
             >
               {COMPLAINT_LANGUAGES.map((option) => (
                 <button
                   key={option.code}
                   type="button"
                   className={`language-switch__button ${
-                    language === option.code ? 'is-active' : ''
+                    messageLanguage === option.code ? 'is-active' : ''
                   }`.trim()}
-                  aria-pressed={language === option.code}
+                  aria-pressed={messageLanguage === option.code}
                   onClick={() => requestLanguage(option.code)}
                 >
                   {option.label}
@@ -544,7 +558,7 @@ export function BrokenFlow({
             <div className="field field--full">
               <div className="field__label-row">
                 <label htmlFor="complaint-message" className="field__label">
-                  Complaint message
+                  {t('broken.messageLabel')}
                   <span className="field__required" aria-hidden="true">
                     *
                   </span>
@@ -564,8 +578,8 @@ export function BrokenFlow({
                 disabled={!purchase || (template === null && messageOverride === null)}
                 placeholder={
                   purchase
-                    ? 'Describe the fault and pick the date it started to build your message.'
-                    : 'Choose an item first to build your message.'
+                    ? t('broken.messagePlaceholder')
+                    : t('broken.messagePlaceholderNoItem')
                 }
                 aria-invalid={Boolean(errors.message) || undefined}
                 aria-describedby={
@@ -576,8 +590,8 @@ export function BrokenFlow({
               />
               <p id="complaint-message-hint" className="field__hint">
                 {isEdited
-                  ? 'You have edited this message. Switching language will ask before replacing your edits.'
-                  : 'This draft is built from the saved purchase details and updates as you fill in the fault.'}
+                  ? t('broken.messageEditedHint')
+                  : t('broken.messageAutoHint')}
               </p>
               {errors.message && (
                 <p id="complaint-message-error" className="field__error" role="alert">
@@ -592,7 +606,7 @@ export function BrokenFlow({
                 message={effectiveMessage}
                 itemName={purchase.itemName}
                 supportContact={purchase.supportContact}
-                language={language}
+                language={messageLanguage}
                 onNotify={onNotify}
               />
             )}
@@ -600,7 +614,7 @@ export function BrokenFlow({
 
           <div className="form-actions">
             <a href={cancelHref} className="btn btn--ghost">
-              Cancel
+              {t('broken.cancel')}
             </a>
             <button
               type="submit"
@@ -611,12 +625,12 @@ export function BrokenFlow({
               {saving ? (
                 <>
                   <span className="spinner" aria-hidden="true" />
-                  Saving…
+                  {t('broken.saving')}
                 </>
               ) : (
                 <>
                   <Icon name="check" size={18} />
-                  Save complaint
+                  {t('broken.save')}
                 </>
               )}
             </button>
@@ -629,15 +643,10 @@ export function BrokenFlow({
         busy={false}
         error={null}
         icon="refresh"
-        title="Replace your edited message?"
-        description={
-          <>
-            Switching the message to <strong>{pickerLabel}</strong> will replace
-            the edits you made with a fresh template. Your edits will be lost.
-          </>
-        }
-        cancelLabel="Keep my edits"
-        confirmLabel={`Switch to ${pickerLabel}`}
+        title={t('broken.replaceTitle')}
+        description={t('broken.replaceDesc', { language: pickerLabel })}
+        cancelLabel={t('broken.keepEdits')}
+        confirmLabel={t('broken.switchTo', { language: pickerLabel })}
         onCancel={() => setPendingLanguage(null)}
         onConfirm={confirmLanguageSwitch}
       />

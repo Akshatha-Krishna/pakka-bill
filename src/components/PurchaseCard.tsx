@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { useI18n } from '../i18n';
 import { formatINR, getInitials } from '../lib/format';
 import { formatLongDate } from '../lib/display';
 import { getWarrantyProgress } from '../lib/timeline';
@@ -21,6 +22,7 @@ export function PurchaseCard({
   today,
   complaint,
 }: PurchaseCardProps) {
+  const { language, t } = useI18n();
   const { warranty } = purchase;
   const progress = getWarrantyProgress(
     purchase.purchaseDate,
@@ -31,7 +33,10 @@ export function PurchaseCard({
   const editHref = `#/edit/${encodeURIComponent(purchase.id)}`;
   const meta = [purchase.brand, purchase.shop].filter(Boolean).join(' · ');
   const timelineStyle = { '--progress': `${progress}%` } as CSSProperties;
-  const endLabel = warranty.status === 'expired' ? 'Warranty ended' : 'Covered until';
+  const endLabel =
+    warranty.status === 'expired'
+      ? t('status.warrantyEnded')
+      : t('status.coveredUntil');
 
   return (
     <article className={`purchase-card purchase-card--${warranty.status}`}>
@@ -41,20 +46,26 @@ export function PurchaseCard({
         </span>
         <div className="purchase-card__heading">
           <p className="purchase-card__category">
-            {purchase.category || 'Purchase'}
+            {purchase.isSample && (
+              <span className="sample-badge">{t('sample.badge')}</span>
+            )}
+            {purchase.category || t('card.categoryFallback')}
           </p>
           <h3>
             <a href={detailHref}>{purchase.itemName}</a>
           </h3>
           <p className="purchase-card__meta">
-            {meta || `Bought ${formatLongDate(purchase.purchaseDate)}`}
+            {meta ||
+              t('card.boughtOn', {
+                date: formatLongDate(purchase.purchaseDate, language),
+              })}
           </p>
         </div>
         <a
           className="icon-button purchase-card__edit"
           href={editHref}
-          aria-label={`Edit ${purchase.itemName}`}
-          title="Edit purchase"
+          aria-label={t('card.editAria', { name: purchase.itemName })}
+          title={t('card.editTitle')}
         >
           <Icon name="pencil" size={17} />
         </a>
@@ -78,15 +89,15 @@ export function PurchaseCard({
           className={`complaint-flag complaint-flag--${complaint.status}`}
           title={
             complaint.status === 'in-progress'
-              ? 'A complaint for this item is in progress'
-              : 'This item has an open complaint'
+              ? t('card.complaintInProgressTitle')
+              : t('card.openComplaintTitle')
           }
         >
           <Icon name="alert-triangle" size={14} />
           <span>
             {complaint.status === 'in-progress'
-              ? 'Complaint in progress'
-              : 'Open complaint'}
+              ? t('card.complaintInProgress')
+              : t('card.openComplaint')}
             {complaint.count > 1 ? ` (${complaint.count})` : ''}
           </span>
         </p>
@@ -96,7 +107,7 @@ export function PurchaseCard({
         className="timeline"
         style={timelineStyle}
         role="img"
-        aria-label={`Warranty period ${progress}% elapsed`}
+        aria-label={t('status.timelineAria', { progress })}
       >
         <span className="timeline__fill" />
         <span className="timeline__marker" />
@@ -105,10 +116,10 @@ export function PurchaseCard({
       <div className="purchase-card__footer">
         <div className="purchase-card__end">
           <span className="micro-label">{endLabel}</span>
-          <strong>{formatLongDate(warranty.warrantyEnd)}</strong>
+          <strong>{formatLongDate(warranty.warrantyEnd, language)}</strong>
         </div>
         <a className="text-link purchase-card__view" href={detailHref}>
-          View details
+          {t('card.viewDetails')}
           <Icon name="arrow-right" size={16} />
         </a>
       </div>

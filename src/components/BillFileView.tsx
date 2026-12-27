@@ -1,19 +1,23 @@
 import { useState } from 'react';
 import { useBillUrl } from '../hooks/useBillUrl';
+import { useI18n } from '../i18n';
 import { formatBytes } from '../lib/format';
+import { translate, type Language } from '../lib/i18n';
 import { isImageType, isPdfType } from '../lib/media';
 import type { BillFile } from '../types';
 import { Icon } from './Icon';
 
-export function billTypeLabel(type: string): string {
+export function billTypeLabel(type: string, language: Language = 'en'): string {
   if (isPdfType(type)) {
-    return 'PDF document';
+    return translate(language, 'bill.pdf');
   }
   const subtype = type.split('/')[1] ?? '';
   if (subtype === 'heic' || subtype === 'heif') {
-    return 'HEIC image';
+    return translate(language, 'bill.heic');
   }
-  return subtype ? `${subtype.toUpperCase()} image` : 'Image';
+  return subtype
+    ? translate(language, 'bill.imageType', { subtype: subtype.toUpperCase() })
+    : translate(language, 'bill.image');
 }
 
 type BillThumbProps = {
@@ -53,6 +57,7 @@ type BillPreviewProps = {
 };
 
 export function BillPreview({ bill, itemName }: BillPreviewProps) {
+  const { language, t } = useI18n();
   const url = useBillUrl(bill);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const pdf = isPdfType(bill.type);
@@ -63,7 +68,7 @@ export function BillPreview({ bill, itemName }: BillPreviewProps) {
     return (
       <div className="bill-unavailable" role="status">
         <Icon name="alert-circle" size={22} />
-        <p>We couldn&rsquo;t open this bill on this device. Try again after reloading.</p>
+        <p>{t('bill.openError')}</p>
       </div>
     );
   }
@@ -75,10 +80,10 @@ export function BillPreview({ bill, itemName }: BillPreviewProps) {
           <Icon name="file-text" size={34} />
         </span>
         <div className="bill-doc__info">
-          <span className="micro-label">Attached document</span>
+          <span className="micro-label">{t('bill.attachedDocument')}</span>
           <strong>{bill.name}</strong>
           <span>
-            {billTypeLabel(bill.type)} &middot; {formatBytes(bill.size)}
+            {billTypeLabel(bill.type, language)} &middot; {formatBytes(bill.size)}
           </span>
         </div>
         <a
@@ -87,7 +92,7 @@ export function BillPreview({ bill, itemName }: BillPreviewProps) {
           target="_blank"
           rel="noreferrer"
         >
-          Open PDF
+          {t('bill.openPdf')}
           <Icon name="external-link" size={15} />
         </a>
       </div>
@@ -102,11 +107,11 @@ export function BillPreview({ bill, itemName }: BillPreviewProps) {
           href={url}
           target="_blank"
           rel="noreferrer"
-          aria-label={`Open bill photo for ${itemName} in a new tab`}
+          aria-label={t('bill.openPhotoAria', { item: itemName })}
         >
           <img
             src={url}
-            alt={`Bill for ${itemName}`}
+            alt={t('bill.photoAlt', { item: itemName })}
             onError={() => setFailedUrl(url)}
           />
         </a>
@@ -123,7 +128,7 @@ export function BillPreview({ bill, itemName }: BillPreviewProps) {
             target="_blank"
             rel="noreferrer"
           >
-            Open full size
+            {t('bill.openFull')}
             <Icon name="external-link" size={14} />
           </a>
         </figcaption>
@@ -138,10 +143,10 @@ export function BillPreview({ bill, itemName }: BillPreviewProps) {
           <Icon name="image" size={34} />
         </span>
         <div className="bill-doc__info">
-          <span className="micro-label">Attached image</span>
+          <span className="micro-label">{t('bill.attachedImage')}</span>
           <strong>{bill.name}</strong>
           <span>
-            {billTypeLabel(bill.type)} &middot; {formatBytes(bill.size)}
+            {billTypeLabel(bill.type, language)} &middot; {formatBytes(bill.size)}
           </span>
         </div>
         <a
@@ -150,14 +155,11 @@ export function BillPreview({ bill, itemName }: BillPreviewProps) {
           target="_blank"
           rel="noreferrer"
         >
-          Open file
+          {t('bill.openFile')}
           <Icon name="external-link" size={15} />
         </a>
       </div>
-      <p className="bill-doc__hint">
-        This image format can&rsquo;t be previewed in your browser. Open it in a
-        new tab or in your device&rsquo;s photo app.
-      </p>
+      <p className="bill-doc__hint">{t('bill.heicHint')}</p>
     </div>
   );
 }

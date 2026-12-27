@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { useI18n } from '../i18n';
 import { Icon, type IconName } from './Icon';
 
 type ConfirmDialogProps = {
@@ -24,14 +25,16 @@ export function ConfirmDialog({
   error,
   onCancel,
   onConfirm,
-  title = 'Delete this purchase?',
+  title,
   description,
-  confirmLabel = 'Delete purchase',
-  busyLabel = 'Deleting…',
-  cancelLabel = 'Keep it',
+  confirmLabel,
+  busyLabel,
+  cancelLabel,
   icon = 'trash',
 }: ConfirmDialogProps) {
+  const { t } = useI18n();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
   const descId = useId();
 
@@ -42,10 +45,16 @@ export function ConfirmDialog({
     }
     if (open) {
       if (!dialog.open) {
+        previousFocusRef.current =
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
         dialog.showModal();
       }
     } else if (dialog.open) {
       dialog.close();
+      previousFocusRef.current?.focus();
+      previousFocusRef.current = null;
     }
   }, [open]);
 
@@ -59,6 +68,11 @@ export function ConfirmDialog({
       document.body.style.overflow = previousOverflow;
     };
   }, [open]);
+
+  const resolvedTitle = title ?? t('dialog.deletePurchaseTitle');
+  const resolvedConfirmLabel = confirmLabel ?? t('dialog.deletePurchaseConfirm');
+  const resolvedBusyLabel = busyLabel ?? t('dialog.deleting');
+  const resolvedCancelLabel = cancelLabel ?? t('dialog.keepIt');
 
   return (
     <dialog
@@ -82,15 +96,9 @@ export function ConfirmDialog({
         <span className="confirm-dialog__icon" aria-hidden="true">
           <Icon name={icon} size={24} />
         </span>
-        <h2 id={titleId}>{title}</h2>
+        <h2 id={titleId}>{resolvedTitle}</h2>
         <p id={descId}>
-          {description ?? (
-            <>
-              <strong>{itemName}</strong> and its attached bill and complaint
-              history will be removed from this browser. This can&rsquo;t be
-              undone.
-            </>
-          )}
+          {description ?? t('dialog.deletePurchaseBody', { item: itemName ?? '' })}
         </p>
 
         {error && (
@@ -108,7 +116,7 @@ export function ConfirmDialog({
             disabled={busy}
             autoFocus
           >
-            {cancelLabel}
+            {resolvedCancelLabel}
           </button>
           <button
             type="button"
@@ -120,12 +128,12 @@ export function ConfirmDialog({
             {busy ? (
               <>
                 <span className="spinner" aria-hidden="true" />
-                {busyLabel}
+                {resolvedBusyLabel}
               </>
             ) : (
               <>
                 <Icon name={icon} size={17} />
-                {confirmLabel}
+                {resolvedConfirmLabel}
               </>
             )}
           </button>

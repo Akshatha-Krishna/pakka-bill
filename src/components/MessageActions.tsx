@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useI18n } from '../i18n';
 import { getAttachBillReminder } from '../lib/complaints';
 import { buildMailtoLink, buildWhatsAppLink, getComplaintSubject } from '../lib/support';
 import type { ComplaintLanguage } from '../types';
@@ -44,6 +45,7 @@ export function MessageActions({
   language,
   onNotify,
 }: MessageActionsProps) {
+  const { t } = useI18n();
   const whatsappLink = useMemo(
     () => buildWhatsAppLink(supportContact, message),
     [supportContact, message],
@@ -61,9 +63,9 @@ export function MessageActions({
   async function handleCopy() {
     try {
       await copyToClipboard(message);
-      onNotify('Complaint message copied.');
+      onNotify(t('actions.copied'));
     } catch {
-      onNotify('Could not copy the message. Select the text and copy it manually.');
+      onNotify(t('actions.copyError'));
     }
   }
 
@@ -76,7 +78,7 @@ export function MessageActions({
           onClick={() => void handleCopy()}
         >
           <Icon name="copy" size={16} />
-          Copy message
+          {t('actions.copy')}
         </button>
         <a
           className="btn btn--ghost btn--small"
@@ -85,11 +87,11 @@ export function MessageActions({
           rel="noopener noreferrer"
         >
           <Icon name="chat" size={16} />
-          Open in WhatsApp
+          {t('actions.whatsapp')}
         </a>
         <a className="btn btn--ghost btn--small" href={mailtoLink}>
           <Icon name="mail" size={16} />
-          Open in email
+          {t('actions.email')}
         </a>
       </div>
       <p className="message-actions__reminder">

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Purchase } from '../types';
 import {
   buildComplaintMessage,
+  getBrokenSectionNumbers,
   getComplaintCoverage,
   validateFaultDate,
 } from './complaints';
@@ -121,6 +122,8 @@ describe('buildComplaintMessage - covered item', () => {
     });
 
     expect(message).toContain('Sony WH-1000XM5 Headphones');
+    expect(message).not.toMatch(/^(Subject|विषय)\s*:/m);
+    expect(message).not.toContain('Subject:');
     expect(message).toContain('Item details: brand: Sony, serial number: SN-4821-A7, bought from Croma, Bengaluru.');
     expect(message).toContain('Purchased on 10 Jun 2025.');
     expect(message).toContain('The warranty is valid until 10 Jun 2026');
@@ -142,7 +145,9 @@ describe('buildComplaintMessage - covered item', () => {
     });
 
     expect(message).toMatch(/[\u0900-\u097F]/);
-    expect(message).toContain('विषय: Sony WH-1000XM5 Headphones की मरम्मत के लिए अनुरोध');
+    expect(message).not.toMatch(/^(Subject|विषय)\s*:/m);
+    expect(message).not.toContain('विषय:');
+    expect(message).toMatch(/^नमस्ते,/);
     expect(message).toContain('ब्रांड: Sony');
     expect(message).toContain('सीरियल नंबर: SN-4821-A7');
     expect(message).toContain('Croma, Bengaluru से खरीदा गया');
@@ -328,5 +333,23 @@ describe('buildComplaintMessage - missing details', () => {
     });
     expect(hindi).not.toContain('समस्या:');
     expect(hindi).not.toContain('यह समस्या');
+  });
+});
+
+describe('getBrokenSectionNumbers', () => {
+  it('numbers the visible sections without gaps before an item is chosen', () => {
+    expect(getBrokenSectionNumbers(false)).toEqual({
+      fault: '01',
+      coverage: null,
+      message: '02',
+    });
+  });
+
+  it('numbers all three sections in order once an item is chosen', () => {
+    expect(getBrokenSectionNumbers(true)).toEqual({
+      fault: '01',
+      coverage: '02',
+      message: '03',
+    });
   });
 });

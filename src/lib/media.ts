@@ -1,4 +1,5 @@
-import type { BillFile } from '../types';
+import type { BillFile, Language } from '../types';
+import { translate } from './i18n';
 
 export const MAX_BILL_BYTES = 12 * 1024 * 1024;
 
@@ -66,17 +67,18 @@ export function isImageType(type: string): boolean {
 
 export function validateBillFile(
   file: Pick<File, 'name' | 'size' | 'type'>,
+  language: Language = 'en',
 ): string | null {
   if (normalizeBillType(file.type, file.name) === null) {
-    return 'Please choose an image (JPG, PNG, WebP, GIF, HEIC) or a PDF.';
+    return translate(language, 'media.unsupported');
   }
 
   if (!(file.size > 0)) {
-    return 'That file is empty. Please choose another bill.';
+    return translate(language, 'media.empty');
   }
 
   if (!Number.isFinite(file.size) || file.size > MAX_BILL_BYTES) {
-    return 'That bill is larger than 12 MB. Please choose a smaller file.';
+    return translate(language, 'media.tooLarge');
   }
 
   return null;

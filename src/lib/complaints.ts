@@ -1,9 +1,11 @@
 import type {
   ComplaintLanguage,
   ComplaintStatus,
+  Language,
   Purchase,
 } from '../types';
 import { parseLocalDate, getWarrantyInfo, isValidIsoDate } from './warranty';
+import { translate } from './i18n';
 
 export const COMPLAINT_STATUSES: readonly ComplaintStatus[] = [
   'open',
@@ -16,6 +18,19 @@ export const COMPLAINT_STATUS_LABELS: Record<ComplaintStatus, string> = {
   'in-progress': 'In progress',
   resolved: 'Resolved',
 };
+
+export function getComplaintStatusLabel(
+  status: ComplaintStatus,
+  language: Language = 'en',
+): string {
+  if (status === 'open') {
+    return translate(language, 'complaints.status.open');
+  }
+  if (status === 'in-progress') {
+    return translate(language, 'complaints.status.inProgress');
+  }
+  return translate(language, 'complaints.status.resolved');
+}
 
 export const COMPLAINT_LANGUAGES: ReadonlyArray<{
   code: ComplaintLanguage;
@@ -60,19 +75,20 @@ export function validateFaultDate(
   startedDate: string,
   purchaseDate: string,
   today: string,
+  language: Language = 'en',
 ): string | null {
   const value = startedDate.trim();
   if (value === '') {
-    return 'Choose the date the fault started.';
+    return translate(language, 'valid.faultRequired');
   }
   if (!isValidIsoDate(value)) {
-    return 'Enter a valid date for when the fault started.';
+    return translate(language, 'valid.faultInvalid');
   }
   if (isValidIsoDate(purchaseDate) && value < purchaseDate) {
-    return 'The fault date cannot be before the purchase date.';
+    return translate(language, 'valid.faultBeforePurchase');
   }
   if (isValidIsoDate(today) && value > today) {
-    return 'The fault date cannot be in the future.';
+    return translate(language, 'valid.faultFuture');
   }
   return null;
 }
@@ -89,11 +105,13 @@ export function getComplaintCoverage(
   purchase: Pick<Purchase, 'purchaseDate' | 'warrantyMonths'>,
   startedDate: string,
   today: string,
+  language: Language = 'en',
 ): ComplaintCoverage {
   const warranty = getWarrantyInfo(
     purchase.purchaseDate,
     purchase.warrantyMonths,
     today,
+    language,
   );
   const trimmedStart = startedDate.trim();
   const validStart =
@@ -187,11 +205,7 @@ function buildEnglishMessage(
     ? 'Could you please help me with a repair or replacement under warranty?'
     : 'Since the warranty has ended, could you please let me know the paid repair options available for this item?';
 
-  const blocks = [
-    `Subject: Repair request${itemName ? ` for ${itemName}` : ''}`,
-    'Hello,',
-    contextLines.join('\n'),
-  ];
+  const blocks = ['Hello,', contextLines.join('\n')];
   if (problemLines.length > 0) {
     blocks.push(problemLines.join('\n'));
   }
@@ -269,11 +283,7 @@ function buildHindiMessage(
     ? 'कृपया वारंटी के तहत मरम्मत या बदलाव में मदद करें।'
     : 'चूँकि वारंटी समाप्त हो चुकी है, कृपया मुझे इस मरम्मत के लिए उपलब्ध सशुल्क विकल्प बताएँ।';
 
-  const blocks = [
-    `विषय: ${itemName ? `${itemName} की मरम्मत के लिए अनुरोध` : 'मरम्मत के लिए अनुरोध'}`,
-    'नमस्ते,',
-    contextLines.join('\n'),
-  ];
+  const blocks = ['नमस्ते,', contextLines.join('\n')];
   if (problemLines.length > 0) {
     blocks.push(problemLines.join('\n'));
   }
@@ -293,6 +303,18 @@ export function buildComplaintMessage({
   return language === 'hi'
     ? buildHindiMessage(purchase, fault, startedDate, today)
     : buildEnglishMessage(purchase, fault, startedDate, today);
+}
+
+export function getBrokenSectionNumbers(hasCoverage: boolean): {
+  fault: string;
+  coverage: string | null;
+  message: string;
+} {
+  return {
+    fault: '01',
+    coverage: hasCoverage ? '02' : null,
+    message: hasCoverage ? '03' : '02',
+  };
 }
 
 export function getAttachBillReminder(language: ComplaintLanguage): string {

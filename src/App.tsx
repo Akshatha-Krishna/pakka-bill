@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { BackupView } from './components/BackupView';
 import { BrokenFlow } from './components/BrokenFlow';
 import { HomeView } from './components/HomeView';
 import { Icon } from './components/Icon';
@@ -8,17 +9,23 @@ import { PurchaseForm } from './components/PurchaseForm';
 import { ErrorView, LoadingView, NotFoundView } from './components/StateViews';
 import { useHashRoute } from './hooks/useHashRoute';
 import { useToday } from './hooks/useToday';
+import { useI18n } from './i18n';
+import { LANGUAGES, translate } from './lib/i18n';
+import { getComplaintStatusLabel } from './lib/complaints';
 import {
   createComplaint,
   createPurchase,
   deleteComplaint,
   deletePurchase,
+  deleteSampleData,
+  importData,
   listComplaints,
   listPurchases,
   updateComplaintStatus,
   updatePurchase,
+  type ImportMode,
 } from './lib/db';
-import { COMPLAINT_STATUS_LABELS } from './lib/complaints';
+import { createSampleData } from './lib/samples';
 import type {
   Complaint,
   ComplaintInput,
@@ -46,14 +53,15 @@ function getErrorMessage(error: unknown, fallback: string): string {
 }
 
 function Brand() {
+  const { t } = useI18n();
   return (
-    <a className="brand" href="#/" aria-label="Pakka Bill, back to the ledger">
+    <a className="brand" href="#/" aria-label={t('app.brandAria')}>
       <span className="brand__mark" aria-hidden="true">
         PB
       </span>
       <span className="brand__text">
-        <span className="brand__name">Pakka Bill</span>
-        <span className="brand__tag">Warranty ledger</span>
+        <span className="brand__name">{t('app.brandName')}</span>
+        <span className="brand__tag">{t('app.brandTag')}</span>
       </span>
     </a>
   );
@@ -62,15 +70,18 @@ function Brand() {
 export default function App() {
   const route = useHashRoute();
   const today = useToday();
+  const { language, setLanguage, t } = useI18n();
+  const languageRef = useRef(language);
+  languageRef.current = language;
   const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' });
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [samplesBusy, setSamplesBusy] = useState(false);
   const toastCounter = useRef(0);
   const mainRef = useRef<HTMLElement>(null);
 
-  const load = useCallback(async () => {
-    setLoadState({ status: 'loading' });
+  const refresh = useCallback(async () => {
     try {
       const [purchases, complaints] = await Promise.all([
         listPurchases(),
@@ -82,11 +93,21 @@ export default function App() {
         status: 'error',
         message: getErrorMessage(
           error,
-          'Pakka Bill could not load your purchases from local storage.',
+          translate(languageRef.current, 'app.loadError'),
         ),
       });
+      throw error;
     }
   }, []);
+
+  const load = useCallback(async () => {
+    setLoadState({ status: 'loading' });
+    try {
+      await refresh();
+    } catch {
+      // Error state is set by refresh.
+    }
+  }, [refresh]);
 
   useEffect(() => {
     void load();
@@ -131,10 +152,10 @@ export default function App() {
       );
       setQuery('');
       setFilter('all');
-      showToast('Purchase added to your ledger.');
+      showToast(t('app.toastAdded'));
       window.location.replace('#/');
     },
-    [showToast],
+    [showToast, t],
   );
 
   const handleUpdate = useCallback(
@@ -151,10 +172,10 @@ export default function App() {
             }
           : previous,
       );
-      showToast('Changes saved to your ledger.');
+      showToast(t('app.toastSaved'));
       window.location.replace(`#/purchase/${encodeURIComponent(id)}`);
     },
-    [showToast],
+    [showToast, t],
   );
 
   const handleDelete = useCallback(
@@ -175,10 +196,10 @@ export default function App() {
       );
       setQuery('');
       setFilter('all');
-      showToast('Purchase removed from your ledger.');
+      showToast(t('app.toastRemoved'));
       window.location.replace('#/');
     },
-    [showToast],
+    [showToast, t],
   );
 
   const handleCreateComplaint = useCallback(
@@ -193,12 +214,12 @@ export default function App() {
             }
           : previous,
       );
-      showToast('Complaint saved to this item\u2019s history.');
+      showToast(t('app.toastComplaintSaved'));
       window.location.replace(
         `#/purchase/${encodeURIComponent(created.purchaseId)}`,
       );
     },
-    [showToast],
+    [showToast, t],
   );
 
   const handleUpdateComplaintStatus = useCallback(
@@ -216,10 +237,12 @@ export default function App() {
           : previous,
       );
       showToast(
-        `Complaint marked ${COMPLAINT_STATUS_LABELS[status].toLowerCase()}.`,
+        t('app.toastComplaintStatus', {
+          status: getComplaintStatusLabel(status, language).toLowerCase(),
+        }),
       );
     },
-    [showToast],
+    [language, showToast, t],
   );
 
   const handleDeleteComplaint = useCallback(
@@ -236,16 +259,61 @@ export default function App() {
             }
           : previous,
       );
-      showToast('Complaint deleted from this item\u2019s history.');
+      showToast(t('app.toastComplaintDeleted'));
     },
-    [showToast],
+    [showToast, t],
+  );
+
+  const handleLoadSamples = useCallback(async () => {
+    if (samplesBusy) {
+      return;
+    }
+    setSamplesBusy(true);
+    try {
+      await importData('merge', createSampleData(today, language));
+      await refresh();
+      setQuery('');
+      setFilter('all');
+      showToast(t('sample.loaded'));
+    } catch (error) {
+      showToast(getErrorMessage(error, t('sample.loadError')));
+    } finally {
+      setSamplesBusy(false);
+    }
+  }, [language, refresh, samplesBusy, showToast, t, today]);
+
+  const handleRemoveSamples = useCallback(async () => {
+    if (samplesBusy) {
+      return;
+    }
+    setSamplesBusy(true);
+    try {
+      await deleteSampleData();
+      await refresh();
+      setQuery('');
+      setFilter('all');
+      showToast(t('sample.removed'));
+    } catch (error) {
+      showToast(getErrorMessage(error, t('sample.removeError')));
+    } finally {
+      setSamplesBusy(false);
+    }
+  }, [refresh, samplesBusy, showToast, t]);
+
+  const handleImported = useCallback(
+    async (_mode: ImportMode) => {
+      await refresh();
+      setQuery('');
+      setFilter('all');
+    },
+    [refresh],
   );
 
   const headerAction =
     route.name === 'home'
       ? {
           href: '#/new',
-          label: 'Add purchase',
+          label: t('app.addPurchase'),
           icon: 'plus' as const,
           primary: true,
         }
@@ -260,8 +328,8 @@ export default function App() {
                 : '#/',
           label:
             route.name === 'edit' || (route.name === 'broken' && route.purchaseId)
-              ? 'Back to purchase'
-              : 'Back to ledger',
+              ? t('app.backToPurchase')
+              : t('app.backToLedger'),
           icon: 'arrow-left' as const,
           primary: false,
         };
@@ -297,6 +365,9 @@ export default function App() {
               setQuery('');
               setFilter('all');
             }}
+            onLoadSamples={() => void handleLoadSamples()}
+            onRemoveSamples={() => void handleRemoveSamples()}
+            samplesBusy={samplesBusy}
           />
         );
         break;
@@ -326,8 +397,8 @@ export default function App() {
           />
         ) : (
           <NotFoundView
-            title="This purchase isn't in your ledger."
-            description="It may have been deleted, or the link belongs to a different browser. Your saved purchases are still waiting on the home screen."
+            title={t('app.notFoundTitle')}
+            description={t('app.notFoundBody')}
             showAdd
           />
         );
@@ -351,8 +422,8 @@ export default function App() {
           />
         ) : (
           <NotFoundView
-            title="This purchase isn't in your ledger."
-            description="It may have been deleted, or the link belongs to a different browser. Your saved purchases are still waiting on the home screen."
+            title={t('app.notFoundTitle')}
+            description={t('app.notFoundBody')}
             showAdd
           />
         );
@@ -367,8 +438,8 @@ export default function App() {
         if (route.purchaseId !== undefined && !purchase) {
           content = (
             <NotFoundView
-              title="This purchase isn't in your ledger."
-              description="It may have been deleted, or the link belongs to a different browser. Pick another item from your saved purchases to start a complaint."
+              title={t('app.notFoundTitle')}
+              description={t('app.notFoundBrokenBody')}
               showAdd
             />
           );
@@ -387,12 +458,24 @@ export default function App() {
         break;
       }
 
+      case 'backup':
+        content = (
+          <BackupView
+            purchases={purchases}
+            complaints={complaints}
+            today={today}
+            onImported={handleImported}
+            onNotify={showToast}
+          />
+        );
+        break;
+
       default:
         content = (
           <NotFoundView
-            eyebrow="404 · Off the page"
-            title="This page isn't part of the ledger."
-            description="The address may be mistyped. Head back to your purchases and pick up where you left off."
+            eyebrow={t('state.notFound404')}
+            title={t('state.notFoundTitle')}
+            description={t('state.notFoundBody')}
           />
         );
     }
@@ -401,21 +484,52 @@ export default function App() {
   return (
     <div className="app">
       <a className="skip-link" href="#main">
-        Skip to content
+        {t('app.skip')}
       </a>
 
       <header className="site-header">
         <div className="shell site-header__inner">
           <Brand />
-          <a
-            className={`btn btn--small header-action ${
-              headerAction.primary ? 'btn--ink' : 'btn--ghost'
-            }`}
-            href={headerAction.href}
-          >
-            <Icon name={headerAction.icon} size={17} />
-            {headerAction.label}
-          </a>
+          <div className="header-controls">
+            <div
+              className="language-switch header-language"
+              role="group"
+              aria-label={t('app.language')}
+            >
+              {LANGUAGES.map((option) => (
+                <button
+                  key={option.code}
+                  type="button"
+                  className={`language-switch__button ${
+                    language === option.code ? 'is-active' : ''
+                  }`.trim()}
+                  aria-pressed={language === option.code}
+                  aria-label={option.label}
+                  onClick={() => setLanguage(option.code)}
+                >
+                  {option.short}
+                </button>
+              ))}
+            </div>
+            <a
+              className="icon-button header-backup"
+              href="#/backup"
+              aria-label={t('app.backupLink')}
+              title={t('app.backupLink')}
+              aria-current={route.name === 'backup' ? 'page' : undefined}
+            >
+              <Icon name="receipt" size={19} />
+            </a>
+            <a
+              className={`btn btn--small header-action ${
+                headerAction.primary ? 'btn--ink' : 'btn--ghost'
+              }`}
+              href={headerAction.href}
+            >
+              <Icon name={headerAction.icon} size={17} />
+              {headerAction.label}
+            </a>
+          </div>
         </div>
       </header>
 
@@ -425,7 +539,7 @@ export default function App() {
           ref={mainRef}
           className="main"
           tabIndex={-1}
-          aria-label="Pakka Bill"
+          aria-label={t('app.mainAria')}
         >
           {content}
         </main>
@@ -433,11 +547,9 @@ export default function App() {
         <footer className="site-footer">
           <p className="site-footer__privacy">
             <Icon name="lock" size={14} />
-            Your bills stay in this browser, on this device.
+            {t('app.footerPrivacy')}
           </p>
-          <p className="site-footer__note">
-            Pakka Bill &middot; Every bill, a promise kept.
-          </p>
+          <p className="site-footer__note">{t('app.footerNote')}</p>
         </footer>
       </div>
 
@@ -451,7 +563,7 @@ export default function App() {
             <button
               type="button"
               className="toast__close"
-              aria-label="Dismiss notification"
+              aria-label={t('app.dismissToast')}
               onClick={() => setToast(null)}
             >
               <Icon name="x" size={15} />
