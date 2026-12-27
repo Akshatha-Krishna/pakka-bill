@@ -52,7 +52,11 @@ export function PurchaseCard({
             {purchase.category || t('card.categoryFallback')}
           </p>
           <h3>
-            <a href={detailHref}>{purchase.itemName}</a>
+            <a href={detailHref}>
+              <span className="purchase-card__title-text">
+                {purchase.itemName}
+              </span>
+            </a>
           </h3>
           <p className="purchase-card__meta">
             {meta ||

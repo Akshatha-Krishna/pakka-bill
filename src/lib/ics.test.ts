@@ -59,6 +59,36 @@ describe('buildWarrantyIcs', () => {
     );
     expect(ics).toContain('UID:pakka-bill-p1@pakka-bill.local\r\n');
     expect(ics).not.toContain('TZID');
+    expect(ics).toContain(
+      [
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:Warranty ends: Sony Headphones',
+        'TRIGGER:PT9H',
+        'END:VALARM',
+        'END:VEVENT',
+      ].join('\r\n'),
+    );
+    expect(ics.indexOf('BEGIN:VALARM')).toBeLessThan(ics.indexOf('END:VEVENT'));
+    expect(ics.indexOf('BEGIN:VALARM')).toBeGreaterThan(
+      ics.indexOf('TRANSP:TRANSPARENT'),
+    );
+  });
+
+  it('puts the 9 am alert inside the event so calendar apps show a display alert', () => {
+    const ics = buildWarrantyIcs({
+      purchaseId: 'p1',
+      itemName: 'Sony Headphones',
+      warrantyEnd: '2026-06-10',
+      today: '2026-01-01',
+    });
+
+    expect(ics).not.toBeNull();
+    const unfolded = ics?.replace(/\r\n[ \t]/g, '') ?? '';
+    expect(unfolded.match(/BEGIN:VALARM/g)).toHaveLength(1);
+    expect(unfolded.match(/ACTION:DISPLAY/g)).toHaveLength(1);
+    expect(unfolded.match(/TRIGGER:PT9H/g)).toHaveLength(1);
+    expect(unfolded.match(/END:VALARM/g)).toHaveLength(1);
   });
 
   it('uses the warranty end date when the 30-day reminder has passed', () => {

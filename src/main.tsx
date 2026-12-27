@@ -22,8 +22,11 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     const swUrl = new URL('./sw.js', document.baseURI).href;
     const scope = new URL('./', document.baseURI).pathname;
-    navigator.serviceWorker.register(swUrl, { scope }).catch(() => {
-      // The app remains fully usable online if service worker registration fails.
-    });
+    navigator.serviceWorker
+      .register(swUrl, { scope, updateViaCache: 'none' })
+      .then((registration) => registration.update())
+      .catch(() => {
+        // The app remains fully usable online if service worker registration fails.
+      });
   });
 }

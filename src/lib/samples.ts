@@ -21,7 +21,6 @@ export function createSampleData(
   language: Language = 'en',
 ): { purchases: Purchase[]; complaints: Complaint[] } {
   const timestamp = `${today}T00:00:00.000Z`;
-  const sampleCategory = translate(language, 'sample.category');
   const sampleNotes = translate(language, 'sample.notes');
 
   const makeSample = (
@@ -37,7 +36,7 @@ export function createSampleData(
 
   const covered = makeSample(SAMPLE_PURCHASE_IDS.covered, {
     itemName: translate(language, 'sample.name.covered'),
-    category: sampleCategory,
+    category: translate(language, 'category.electronics'),
     brand: '',
     shop: '',
     purchaseDate: addDays(today, -60),
@@ -51,7 +50,7 @@ export function createSampleData(
 
   const ending = makeSample(SAMPLE_PURCHASE_IDS.ending, {
     itemName: translate(language, 'sample.name.ending'),
-    category: sampleCategory,
+    category: translate(language, 'category.kitchen'),
     brand: '',
     shop: '',
     purchaseDate: addDays(addMonthsClamped(today, -24), 10),
@@ -65,7 +64,7 @@ export function createSampleData(
 
   const expired = makeSample(SAMPLE_PURCHASE_IDS.expired, {
     itemName: translate(language, 'sample.name.expired'),
-    category: sampleCategory,
+    category: translate(language, 'category.kitchen'),
     brand: '',
     shop: '',
     purchaseDate: addDays(today, -400),

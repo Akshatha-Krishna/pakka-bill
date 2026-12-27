@@ -80,8 +80,8 @@ const en = {
   'home.loadSample': 'Load sample data',
   'home.sampleNote':
     'Sample entries are marked and can be removed anytime.',
-  'home.sampleBanner': 'Sample entries are included in this ledger.',
-  'home.removeSamples': 'Remove sample data',
+  'home.sampleBanner': 'Showing sample entries.',
+  'home.removeSamples': 'Remove samples',
   'home.ledgerEyebrow': 'The ledger',
   'home.ledgerTitle': 'Your purchases',
   'home.sortNote': 'Still covered first, then recently expired',
@@ -432,14 +432,12 @@ const en = {
   'sample.loadError': 'Could not add the sample data. Please try again.',
   'sample.removeError': 'Could not remove the sample data. Please try again.',
   'sample.badge': 'Sample',
-  'sample.name.covered': 'Sample — Wireless Headphones',
-  'sample.name.ending': 'Sample — Mixer Grinder',
-  'sample.name.expired': 'Sample — Electric Kettle',
-  'sample.category': 'Sample',
+  'sample.name.covered': 'Wireless Headphones',
+  'sample.name.ending': 'Mixer Grinder',
+  'sample.name.expired': 'Electric Kettle',
   'sample.notes':
     'Sample entry for trying Pakka Bill. Safe to remove anytime.',
-  'sample.complaintFault':
-    'Sample complaint: the jar leaks from the bottom seal.',
+  'sample.complaintFault': 'The jar leaks from the bottom seal.',
 
   'ics.summary': 'Warranty ends: {item}',
   'ics.description': 'The warranty for {item} ends on {date}.',
@@ -550,8 +548,8 @@ const hi: Record<MessageKey, string> = {
   'home.loadSample': 'नमूना डेटा लोड करें',
   'home.sampleNote':
     'नमूना प्रविष्टियाँ चिह्नित हैं और कभी भी हटाई जा सकती हैं।',
-  'home.sampleBanner': 'इस बहीखाते में नमूना प्रविष्टियाँ शामिल हैं।',
-  'home.removeSamples': 'नमूना डेटा हटाएँ',
+  'home.sampleBanner': 'नमूने दिख रहे हैं।',
+  'home.removeSamples': 'नमूने हटाएँ',
   'home.ledgerEyebrow': 'बहीखाता',
   'home.ledgerTitle': 'आपकी खरीद',
   'home.sortNote': 'पहले अभी कवर, फिर हाल में समाप्त',
@@ -899,14 +897,12 @@ const hi: Record<MessageKey, string> = {
   'sample.loadError': 'नमूना डेटा नहीं जोड़ा जा सका। कृपया फिर कोशिश करें।',
   'sample.removeError': 'नमूना डेटा नहीं हटाया जा सका। कृपया फिर कोशिश करें।',
   'sample.badge': 'नमूना',
-  'sample.name.covered': 'नमूना — वायरलेस हेडफ़ोन',
-  'sample.name.ending': 'नमूना — मिक्सर ग्राइंडर',
-  'sample.name.expired': 'नमूना — इलेक्ट्रिक केतली',
-  'sample.category': 'नमूना',
+  'sample.name.covered': 'वायरलेस हेडफ़ोन',
+  'sample.name.ending': 'मिक्सर ग्राइंडर',
+  'sample.name.expired': 'इलेक्ट्रिक केतली',
   'sample.notes':
     'पक्का बिल आज़माने के लिए नमूना प्रविष्टि। कभी भी हटाई जा सकती है।',
-  'sample.complaintFault':
-    'नमूना शिकायत: जार की नीचे से सील से पानी रिसता है।',
+  'sample.complaintFault': 'जार की नीचे से सील से पानी रिसता है।',
 
   'ics.summary': 'वारंटी समाप्त: {item}',
   'ics.description': '{item} की वारंटी {date} को समाप्त होती है।',

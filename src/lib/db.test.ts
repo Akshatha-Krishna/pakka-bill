@@ -393,6 +393,49 @@ describe('deleteSampleData', () => {
     expect(await db.listComplaints()).toEqual([realComplaint]);
     expect(await db.listComplaintsByPurchase(sample.id)).toEqual([]);
   });
+
+  it('removes samples loaded by the earlier version without touching user records', async () => {
+    const db = await import('./db');
+    const real = await db.createPurchase(
+      makeFields({ itemName: 'My real mixer' }),
+    );
+    const legacySamples = [
+      makeRestorePurchase('sample-wireless-headphones', {
+        itemName: 'Sample — Wireless Headphones',
+        category: 'Sample',
+        isSample: true,
+      }),
+      makeRestorePurchase('sample-mixer-grinder', {
+        itemName: 'Sample — Mixer Grinder',
+        category: 'Sample',
+        isSample: true,
+      }),
+      makeRestorePurchase('sample-electric-kettle', {
+        itemName: 'Sample — Electric Kettle',
+        category: 'Sample',
+        isSample: true,
+      }),
+    ];
+    const legacyComplaint = makeRestoreComplaint(
+      'sample-complaint-jar',
+      'sample-mixer-grinder',
+      { fault: 'Sample complaint: the jar leaks from the bottom seal.' },
+    );
+
+    await db.importData('merge', {
+      purchases: legacySamples,
+      complaints: [legacyComplaint],
+    });
+
+    await expect(db.deleteSampleData()).resolves.toEqual({
+      purchases: 3,
+      complaints: 1,
+    });
+
+    const purchases = await db.listPurchases();
+    expect(purchases.map((item) => item.id)).toEqual([real.id]);
+    expect(await db.listComplaints()).toEqual([]);
+  });
 });
 
 describe('localized database errors', () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getInitials } from './format';
 import {
   SAMPLE_COMPLAINT_ID,
   SAMPLE_PURCHASE_IDS,
@@ -51,14 +52,58 @@ describe('createSampleData', () => {
     }
   });
 
+  it('uses realistic English sample names, categories and initials', () => {
+    const { purchases, complaints } = createSampleData(TODAY, 'en');
+
+    expect(purchases.map((purchase) => purchase.itemName)).toEqual([
+      'Wireless Headphones',
+      'Mixer Grinder',
+      'Electric Kettle',
+    ]);
+    expect(purchases.map((purchase) => purchase.category)).toEqual([
+      'Electronics',
+      'Kitchen',
+      'Kitchen',
+    ]);
+    expect(purchases.map((purchase) => getInitials(purchase.itemName))).toEqual(
+      ['WH', 'MG', 'EK'],
+    );
+    expect(
+      purchases.every(
+        (purchase) =>
+          !purchase.itemName.startsWith('Sample') &&
+          purchase.category !== 'Sample',
+      ),
+    ).toBe(true);
+    expect(complaints[0].fault).toBe('The jar leaks from the bottom seal.');
+  });
+
   it('uses the chosen language for sample names and the sample complaint', () => {
     const { purchases, complaints } = createSampleData(TODAY, 'hi');
 
     expect(purchases.every((purchase) => purchase.isSample === true)).toBe(true);
-    expect(purchases[0].itemName).toContain('नमूना');
-    expect(purchases[0].category).toBe('नमूना');
+    expect(purchases.map((purchase) => purchase.itemName)).toEqual([
+      'वायरलेस हेडफ़ोन',
+      'मिक्सर ग्राइंडर',
+      'इलेक्ट्रिक केतली',
+    ]);
+    expect(purchases.map((purchase) => purchase.category)).toEqual([
+      'इलेक्ट्रॉनिक्स',
+      'रसोई',
+      'रसोई',
+    ]);
+    expect(
+      purchases.every(
+        (purchase) =>
+          !purchase.itemName.includes('नमूना') &&
+          purchase.category !== 'नमूना',
+      ),
+    ).toBe(true);
+    expect(purchases.map((purchase) => getInitials(purchase.itemName))).toEqual(
+      ['वह', 'मग', 'इक'],
+    );
     expect(complaints[0].language).toBe('hi');
-    expect(complaints[0].fault).toContain('नमूना');
+    expect(complaints[0].fault).not.toContain('नमूना');
     expect(complaints[0].message).toMatch(/[\u0900-\u097F]/);
   });
 });

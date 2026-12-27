@@ -1,4 +1,5 @@
-const CACHE_NAME = 'pakka-bill-v1';
+const CACHE_PREFIX = 'pakka-bill-';
+const CACHE_NAME = 'pakka-bill-v2';
 const STATIC_FILES = [
   './',
   './index.html',
@@ -112,7 +113,9 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter(
+              (key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME,
+            )
             .map((key) => caches.delete(key)),
         ),
       )
@@ -138,19 +141,22 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE_NAME);
+        const scopeUrl = new URL('./', self.registration.scope).href;
+        const indexUrl = new URL('./index.html', self.registration.scope).href;
         try {
-          const response = await fetch(request);
+          const response = await fetch(request, { cache: 'no-store' });
           if (response && response.ok) {
-            cache
-              .put(new URL('./', self.registration.scope).href, response.clone())
-              .catch(() => undefined);
+            await Promise.all([
+              cache.put(scopeUrl, response.clone()).catch(() => undefined),
+              cache.put(indexUrl, response.clone()).catch(() => undefined),
+            ]);
           }
           return response;
         } catch {
           const cached =
             (await cache.match(request)) ||
-            (await cache.match(new URL('./', self.registration.scope).href)) ||
-            (await cache.match('./index.html'));
+            (await cache.match(scopeUrl)) ||
+            (await cache.match(indexUrl));
           return (
             cached ||
             new Response('Pakka Bill is offline. Reconnect once to load it.', {

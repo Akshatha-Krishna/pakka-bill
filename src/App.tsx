@@ -512,22 +512,26 @@ export default function App() {
               ))}
             </div>
             <a
-              className="icon-button header-backup"
+              className="header-backup"
               href="#/backup"
               aria-label={t('app.backupLink')}
               title={t('app.backupLink')}
               aria-current={route.name === 'backup' ? 'page' : undefined}
             >
-              <Icon name="receipt" size={19} />
+              <Icon name="download" size={19} />
+              <span className="header-backup__label">
+                {t('app.backupLink')}
+              </span>
             </a>
             <a
               className={`btn btn--small header-action ${
                 headerAction.primary ? 'btn--ink' : 'btn--ghost'
               }`}
               href={headerAction.href}
+              aria-label={headerAction.label}
             >
               <Icon name={headerAction.icon} size={17} />
-              {headerAction.label}
+              <span className="header-action__label">{headerAction.label}</span>
             </a>
           </div>
         </div>
