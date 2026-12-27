@@ -41,3 +41,26 @@ export type StatusFilter = 'all' | WarrantyStatus;
 export type PurchaseWithWarranty = Purchase & {
   warranty: WarrantyInfo;
 };
+
+export type ComplaintStatus = 'open' | 'in-progress' | 'resolved';
+
+export type ComplaintLanguage = 'en' | 'hi';
+
+export type Complaint = {
+  id: string;
+  purchaseId: string;
+  fault: string;
+  startedDate: string;
+  message: string;
+  language: ComplaintLanguage;
+  status: ComplaintStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ComplaintInput = Pick<
+  Complaint,
+  'purchaseId' | 'fault' | 'startedDate' | 'message' | 'language'
+> & {
+  status?: ComplaintStatus;
+};

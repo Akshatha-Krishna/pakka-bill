@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { BrokenFlow } from './components/BrokenFlow';
 import { HomeView } from './components/HomeView';
 import { Icon } from './components/Icon';
 import { PurchaseDetail } from './components/PurchaseDetail';
@@ -8,16 +9,28 @@ import { ErrorView, LoadingView, NotFoundView } from './components/StateViews';
 import { useHashRoute } from './hooks/useHashRoute';
 import { useToday } from './hooks/useToday';
 import {
+  createComplaint,
   createPurchase,
+  deleteComplaint,
   deletePurchase,
+  listComplaints,
   listPurchases,
+  updateComplaintStatus,
   updatePurchase,
 } from './lib/db';
-import type { Purchase, PurchaseFields, StatusFilter } from './types';
+import { COMPLAINT_STATUS_LABELS } from './lib/complaints';
+import type {
+  Complaint,
+  ComplaintInput,
+  ComplaintStatus,
+  Purchase,
+  PurchaseFields,
+  StatusFilter,
+} from './types';
 
 type LoadState =
   | { status: 'loading' }
-  | { status: 'ready'; purchases: Purchase[] }
+  | { status: 'ready'; purchases: Purchase[]; complaints: Complaint[] }
   | { status: 'error'; message: string };
 
 type ToastState = {
@@ -59,8 +72,11 @@ export default function App() {
   const load = useCallback(async () => {
     setLoadState({ status: 'loading' });
     try {
-      const purchases = await listPurchases();
-      setLoadState({ status: 'ready', purchases });
+      const [purchases, complaints] = await Promise.all([
+        listPurchases(),
+        listComplaints(),
+      ]);
+      setLoadState({ status: 'ready', purchases, complaints });
     } catch (error) {
       setLoadState({
         status: 'error',
@@ -79,7 +95,9 @@ export default function App() {
   const routeKey =
     route.name === 'detail' || route.name === 'edit'
       ? `${route.name}:${route.id}`
-      : route.name;
+      : route.name === 'broken'
+        ? `${route.name}:${route.purchaseId ?? 'pick'}`
+        : route.name;
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0 });
@@ -104,7 +122,11 @@ export default function App() {
       const created = await createPurchase(fields);
       setLoadState((previous) =>
         previous.status === 'ready'
-          ? { status: 'ready', purchases: [...previous.purchases, created] }
+          ? {
+              status: 'ready',
+              purchases: [...previous.purchases, created],
+              complaints: previous.complaints,
+            }
           : previous,
       );
       setQuery('');
@@ -125,6 +147,7 @@ export default function App() {
               purchases: previous.purchases.map((purchase) =>
                 purchase.id === id ? updated : purchase,
               ),
+              complaints: previous.complaints,
             }
           : previous,
       );
@@ -144,6 +167,9 @@ export default function App() {
               purchases: previous.purchases.filter(
                 (purchase) => purchase.id !== id,
               ),
+              complaints: previous.complaints.filter(
+                (complaint) => complaint.purchaseId !== id,
+              ),
             }
           : previous,
       );
@@ -151,6 +177,66 @@ export default function App() {
       setFilter('all');
       showToast('Purchase removed from your ledger.');
       window.location.replace('#/');
+    },
+    [showToast],
+  );
+
+  const handleCreateComplaint = useCallback(
+    async (input: ComplaintInput) => {
+      const created = await createComplaint(input);
+      setLoadState((previous) =>
+        previous.status === 'ready'
+          ? {
+              status: 'ready',
+              purchases: previous.purchases,
+              complaints: [...previous.complaints, created],
+            }
+          : previous,
+      );
+      showToast('Complaint saved to this item\u2019s history.');
+      window.location.replace(
+        `#/purchase/${encodeURIComponent(created.purchaseId)}`,
+      );
+    },
+    [showToast],
+  );
+
+  const handleUpdateComplaintStatus = useCallback(
+    async (id: string, status: ComplaintStatus) => {
+      const updated = await updateComplaintStatus(id, status);
+      setLoadState((previous) =>
+        previous.status === 'ready'
+          ? {
+              status: 'ready',
+              purchases: previous.purchases,
+              complaints: previous.complaints.map((complaint) =>
+                complaint.id === id ? updated : complaint,
+              ),
+            }
+          : previous,
+      );
+      showToast(
+        `Complaint marked ${COMPLAINT_STATUS_LABELS[status].toLowerCase()}.`,
+      );
+    },
+    [showToast],
+  );
+
+  const handleDeleteComplaint = useCallback(
+    async (id: string) => {
+      await deleteComplaint(id);
+      setLoadState((previous) =>
+        previous.status === 'ready'
+          ? {
+              status: 'ready',
+              purchases: previous.purchases,
+              complaints: previous.complaints.filter(
+                (complaint) => complaint.id !== id,
+              ),
+            }
+          : previous,
+      );
+      showToast('Complaint deleted from this item\u2019s history.');
     },
     [showToast],
   );
@@ -167,8 +253,15 @@ export default function App() {
           href:
             route.name === 'edit'
               ? `#/purchase/${encodeURIComponent(route.id)}`
-              : '#/',
-          label: route.name === 'edit' ? 'Back to purchase' : 'Back to ledger',
+              : route.name === 'broken'
+                ? route.purchaseId
+                  ? `#/purchase/${encodeURIComponent(route.purchaseId)}`
+                  : '#/'
+                : '#/',
+          label:
+            route.name === 'edit' || (route.name === 'broken' && route.purchaseId)
+              ? 'Back to purchase'
+              : 'Back to ledger',
           icon: 'arrow-left' as const,
           primary: false,
         };
@@ -187,13 +280,14 @@ export default function App() {
       />
     );
   } else {
-    const { purchases } = loadState;
+    const { purchases, complaints } = loadState;
 
     switch (route.name) {
       case 'home':
         content = (
           <HomeView
             purchases={purchases}
+            complaints={complaints}
             today={today}
             query={query}
             filter={filter}
@@ -246,14 +340,48 @@ export default function App() {
           <PurchaseDetail
             key={purchase.id}
             purchase={purchase}
+            complaints={complaints.filter(
+              (complaint) => complaint.purchaseId === purchase.id,
+            )}
             today={today}
             onDelete={handleDelete}
+            onUpdateComplaintStatus={handleUpdateComplaintStatus}
+            onDeleteComplaint={handleDeleteComplaint}
+            onNotify={showToast}
           />
         ) : (
           <NotFoundView
             title="This purchase isn't in your ledger."
             description="It may have been deleted, or the link belongs to a different browser. Your saved purchases are still waiting on the home screen."
             showAdd
+          />
+        );
+        break;
+      }
+
+      case 'broken': {
+        const purchase =
+          route.purchaseId === undefined
+            ? null
+            : purchases.find((item) => item.id === route.purchaseId);
+        if (route.purchaseId !== undefined && !purchase) {
+          content = (
+            <NotFoundView
+              title="This purchase isn't in your ledger."
+              description="It may have been deleted, or the link belongs to a different browser. Pick another item from your saved purchases to start a complaint."
+              showAdd
+            />
+          );
+          break;
+        }
+        content = (
+          <BrokenFlow
+            key={route.purchaseId ?? 'pick'}
+            purchases={purchases}
+            initialPurchaseId={route.purchaseId}
+            today={today}
+            onSaveComplaint={handleCreateComplaint}
+            onNotify={showToast}
           />
         );
         break;

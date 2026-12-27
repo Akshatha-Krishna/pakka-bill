@@ -118,20 +118,47 @@ describe('STATUS_FILTERS', () => {
 });
 
 describe('sortPurchasesByWarrantyEnd', () => {
-  it('attaches warranty info and sorts soonest end date first, including expired', () => {
+  it('puts still-covered items first (soonest ending first), then most recently expired', () => {
     const result = enriched();
-    expect(ids(result)).toEqual(['p4', 'p1', 'p5', 'p2', 'p3']);
-    expect(result[0].warranty.warrantyEnd).toBe('2024-07-01');
-    expect(result[0].warranty.status).toBe('expired');
-    expect(result[1].warranty.warrantyEnd).toBe('2026-01-10');
-    expect(result[1].warranty.status).toBe('expired');
-    expect(result[2].warranty.warrantyEnd).toBe('2026-02-10');
-    expect(result[2].warranty.status).toBe('ending-soon');
-    expect(result[2].warranty.detailLabel).toBe('9 days left');
-    expect(result[3].warranty.warrantyEnd).toBe('2026-03-15');
-    expect(result[3].warranty.status).toBe('covered');
-    expect(result[4].warranty.warrantyEnd).toBe('2026-03-15');
-    expect(result[4].warranty.status).toBe('covered');
+    expect(ids(result)).toEqual(['p5', 'p2', 'p3', 'p1', 'p4']);
+    expect(result[0].warranty.warrantyEnd).toBe('2026-02-10');
+    expect(result[0].warranty.status).toBe('ending-soon');
+    expect(result[0].warranty.detailLabel).toBe('9 days left');
+    expect(result[1].warranty.warrantyEnd).toBe('2026-03-15');
+    expect(result[1].warranty.status).toBe('covered');
+    expect(result[2].warranty.warrantyEnd).toBe('2026-03-15');
+    expect(result[2].warranty.status).toBe('covered');
+    expect(result[3].warranty.warrantyEnd).toBe('2026-01-10');
+    expect(result[3].warranty.status).toBe('expired');
+    expect(result[4].warranty.warrantyEnd).toBe('2024-07-01');
+    expect(result[4].warranty.status).toBe('expired');
+  });
+
+  it('orders expired items by most recent end date first', () => {
+    const expiredOnly = sortPurchasesByWarrantyEnd(
+      [
+        makePurchase({
+          id: 'oldest',
+          itemName: 'Oldest',
+          purchaseDate: '2023-01-01',
+          warrantyMonths: 12,
+        }),
+        makePurchase({
+          id: 'newest',
+          itemName: 'Newest',
+          purchaseDate: '2025-01-01',
+          warrantyMonths: 12,
+        }),
+        makePurchase({
+          id: 'middle',
+          itemName: 'Middle',
+          purchaseDate: '2024-01-01',
+          warrantyMonths: 12,
+        }),
+      ],
+      TODAY,
+    );
+    expect(ids(expiredOnly)).toEqual(['newest', 'middle', 'oldest']);
   });
 
   it('tie-breaks by item name case-insensitively, then id', () => {
@@ -201,7 +228,7 @@ describe('searchPurchases', () => {
   it('matches across itemName, category, brand, shop, serialNumber, supportContact', () => {
     const list = enriched();
     expect(ids(searchPurchases(list, 'Laptop'))).toEqual(['p1']);
-    expect(ids(searchPurchases(list, 'electronics'))).toEqual(['p4', 'p1']);
+    expect(ids(searchPurchases(list, 'electronics'))).toEqual(['p1', 'p4']);
     expect(ids(searchPurchases(list, 'Bosch'))).toEqual(['p5', 'p2']);
     expect(ids(searchPurchases(list, 'Mega Mart'))).toEqual(['p5']);
     expect(ids(searchPurchases(list, 'SN-ZETA-1'))).toEqual(['p1']);
@@ -245,12 +272,12 @@ describe('filterPurchasesByStatus', () => {
   it('filters by each warranty status', () => {
     expect(ids(filterPurchasesByStatus(list, 'covered'))).toEqual(['p2', 'p3']);
     expect(ids(filterPurchasesByStatus(list, 'ending-soon'))).toEqual(['p5']);
-    expect(ids(filterPurchasesByStatus(list, 'expired'))).toEqual(['p4', 'p1']);
+    expect(ids(filterPurchasesByStatus(list, 'expired'))).toEqual(['p1', 'p4']);
   });
 
   it('returns a copy for all', () => {
     const all = filterPurchasesByStatus(list, 'all');
-    expect(ids(all)).toEqual(['p4', 'p1', 'p5', 'p2', 'p3']);
+    expect(ids(all)).toEqual(['p5', 'p2', 'p3', 'p1', 'p4']);
     expect(all).not.toBe(list);
   });
 
@@ -265,11 +292,11 @@ describe('filterPurchasesByStatus', () => {
 describe('selectPurchases', () => {
   it('sorts then searches then filters', () => {
     expect(ids(selectPurchases(purchases, '', 'all', TODAY))).toEqual([
-      'p4',
-      'p1',
       'p5',
       'p2',
       'p3',
+      'p1',
+      'p4',
     ]);
     expect(ids(selectPurchases(purchases, 'kitchen', 'all', TODAY))).toEqual([
       'p5',
@@ -281,8 +308,8 @@ describe('selectPurchases', () => {
       'p3',
     ]);
     expect(ids(selectPurchases(purchases, '', 'expired', TODAY))).toEqual([
-      'p4',
       'p1',
+      'p4',
     ]);
     expect(
       ids(selectPurchases(purchases, 'bosch', 'ending-soon', TODAY))
@@ -300,7 +327,7 @@ describe('selectPurchases', () => {
     expect(input).toEqual(snapshot);
     expect(input.every((purchase) => !('warranty' in purchase))).toBe(true);
     expect(result).not.toBe(input);
-    expect(ids(result)).toEqual(['p1', 'p2', 'p3']);
+    expect(ids(result)).toEqual(['p2', 'p3', 'p1']);
   });
 });
 

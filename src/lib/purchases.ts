@@ -30,9 +30,14 @@ export function sortPurchasesByWarrantyEnd(
       warranty: getWarrantyInfo(purchase.purchaseDate, purchase.warrantyMonths, today),
     }))
     .sort((a, b) => {
+      const aExpired = a.warranty.status === 'expired';
+      const bExpired = b.warranty.status === 'expired';
+      if (aExpired !== bExpired) {
+        return aExpired ? 1 : -1;
+      }
       const byEnd = compareStrings(a.warranty.warrantyEnd, b.warranty.warrantyEnd);
       if (byEnd !== 0) {
-        return byEnd;
+        return aExpired ? -byEnd : byEnd;
       }
       const byName = compareStrings(
         a.itemName.toLowerCase(),

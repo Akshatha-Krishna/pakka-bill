@@ -4,15 +4,27 @@ import { formatLongDate } from '../lib/display';
 import { formatINR, formatMonthCount, getInitials } from '../lib/format';
 import { getWarrantyProgress } from '../lib/timeline';
 import { getWarrantyInfo } from '../lib/warranty';
-import type { Purchase } from '../types';
+import type {
+  Complaint,
+  ComplaintStatus,
+  Purchase,
+} from '../types';
 import { BillPreview } from './BillFileView';
+import { ComplaintHistory } from './ComplaintHistory';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Icon } from './Icon';
 
 type PurchaseDetailProps = {
   purchase: Purchase;
+  complaints: Complaint[];
   today: string;
   onDelete: (id: string) => Promise<void>;
+  onUpdateComplaintStatus: (
+    id: string,
+    status: ComplaintStatus,
+  ) => Promise<void>;
+  onDeleteComplaint: (id: string) => Promise<void>;
+  onNotify: (message: string) => void;
 };
 
 function getSupportHref(contact: string): string | null {
@@ -38,8 +50,12 @@ type DetailItem = {
 
 export function PurchaseDetail({
   purchase,
+  complaints,
   today,
   onDelete,
+  onUpdateComplaintStatus,
+  onDeleteComplaint,
+  onNotify,
 }: PurchaseDetailProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -55,6 +71,7 @@ export function PurchaseDetail({
     today,
   );
   const editHref = `#/edit/${encodeURIComponent(purchase.id)}`;
+  const brokenHref = `#/broken/${encodeURIComponent(purchase.id)}`;
   const kicker =
     [purchase.category, purchase.brand].filter(Boolean).join(' · ') ||
     'Purchase';
@@ -141,10 +158,16 @@ export function PurchaseDetail({
     <div className="detail-page">
       <div className="detail-topline">
         <p className="eyebrow">Purchase record</p>
-        <a href={editHref} className="btn btn--ghost btn--small">
-          <Icon name="pencil" size={16} />
-          Edit purchase
-        </a>
+        <div className="detail-topline__actions">
+          <a href={brokenHref} className="btn btn--ghost btn--small">
+            <Icon name="alert-triangle" size={16} />
+            Something broke
+          </a>
+          <a href={editHref} className="btn btn--ghost btn--small">
+            <Icon name="pencil" size={16} />
+            Edit purchase
+          </a>
+        </div>
       </div>
 
       <article className="detail-hero" aria-labelledby="detail-title">
@@ -263,12 +286,20 @@ export function PurchaseDetail({
         )}
       </section>
 
+      <ComplaintHistory
+        purchase={purchase}
+        complaints={complaints}
+        onUpdateStatus={onUpdateComplaintStatus}
+        onDelete={onDeleteComplaint}
+        onNotify={onNotify}
+      />
+
       <section className="detail-danger" aria-labelledby="detail-danger-title">
         <div>
           <h2 id="detail-danger-title">Remove this record</h2>
           <p>
-            Deleting removes the purchase and its attached bill from this
-            browser. It can&rsquo;t be undone.
+            Deleting removes the purchase, its attached bill and complaint
+            history from this browser. It can&rsquo;t be undone.
           </p>
         </div>
         <button

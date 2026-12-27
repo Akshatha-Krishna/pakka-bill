@@ -1,8 +1,15 @@
-const inrFormatter = new Intl.NumberFormat('en-IN', {
+const wholeRupeeFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 0,
+  minimumFractionDigits: 0,
+});
+
+const paiseFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
   currency: 'INR',
   maximumFractionDigits: 2,
-  minimumFractionDigits: 0,
+  minimumFractionDigits: 2,
 });
 
 const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
@@ -11,7 +18,10 @@ export function formatINR(amount: number): string {
   if (!Number.isFinite(amount)) {
     return '—';
   }
-  return inrFormatter.format(amount);
+  const rounded = Math.round(amount * 100) / 100;
+  return Number.isInteger(rounded)
+    ? wholeRupeeFormatter.format(rounded)
+    : paiseFormatter.format(rounded);
 }
 
 export function formatBytes(bytes: number): string {

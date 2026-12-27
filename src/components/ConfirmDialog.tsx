@@ -1,13 +1,20 @@
-import { useEffect, useRef } from 'react';
-import { Icon } from './Icon';
+import { useEffect, useId, useRef } from 'react';
+import type { ReactNode } from 'react';
+import { Icon, type IconName } from './Icon';
 
 type ConfirmDialogProps = {
   open: boolean;
-  itemName: string;
+  itemName?: string;
   busy: boolean;
   error: string | null;
   onCancel: () => void;
   onConfirm: () => void;
+  title?: string;
+  description?: ReactNode;
+  confirmLabel?: string;
+  busyLabel?: string;
+  cancelLabel?: string;
+  icon?: IconName;
 };
 
 export function ConfirmDialog({
@@ -17,8 +24,16 @@ export function ConfirmDialog({
   error,
   onCancel,
   onConfirm,
+  title = 'Delete this purchase?',
+  description,
+  confirmLabel = 'Delete purchase',
+  busyLabel = 'Deleting…',
+  cancelLabel = 'Keep it',
+  icon = 'trash',
 }: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const descId = useId();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -49,8 +64,8 @@ export function ConfirmDialog({
     <dialog
       ref={dialogRef}
       className="confirm-dialog"
-      aria-labelledby="confirm-title"
-      aria-describedby="confirm-desc"
+      aria-labelledby={titleId}
+      aria-describedby={descId}
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) {
@@ -65,12 +80,17 @@ export function ConfirmDialog({
     >
       <div className="confirm-dialog__panel">
         <span className="confirm-dialog__icon" aria-hidden="true">
-          <Icon name="trash" size={24} />
+          <Icon name={icon} size={24} />
         </span>
-        <h2 id="confirm-title">Delete this purchase?</h2>
-        <p id="confirm-desc">
-          <strong>{itemName}</strong> and its attached bill will be removed from
-          this browser. This can&rsquo;t be undone.
+        <h2 id={titleId}>{title}</h2>
+        <p id={descId}>
+          {description ?? (
+            <>
+              <strong>{itemName}</strong> and its attached bill and complaint
+              history will be removed from this browser. This can&rsquo;t be
+              undone.
+            </>
+          )}
         </p>
 
         {error && (
@@ -88,7 +108,7 @@ export function ConfirmDialog({
             disabled={busy}
             autoFocus
           >
-            Keep it
+            {cancelLabel}
           </button>
           <button
             type="button"
@@ -100,12 +120,12 @@ export function ConfirmDialog({
             {busy ? (
               <>
                 <span className="spinner" aria-hidden="true" />
-                Deleting…
+                {busyLabel}
               </>
             ) : (
               <>
-                <Icon name="trash" size={17} />
-                Delete purchase
+                <Icon name={icon} size={17} />
+                {confirmLabel}
               </>
             )}
           </button>

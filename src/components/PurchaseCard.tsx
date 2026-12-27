@@ -2,15 +2,25 @@ import type { CSSProperties } from 'react';
 import { formatINR, getInitials } from '../lib/format';
 import { formatLongDate } from '../lib/display';
 import { getWarrantyProgress } from '../lib/timeline';
-import type { PurchaseWithWarranty } from '../types';
+import type { ComplaintStatus, PurchaseWithWarranty } from '../types';
 import { Icon } from './Icon';
+
+export type UnresolvedComplaintSummary = {
+  count: number;
+  status: Exclude<ComplaintStatus, 'resolved'>;
+};
 
 type PurchaseCardProps = {
   purchase: PurchaseWithWarranty;
   today: string;
+  complaint?: UnresolvedComplaintSummary;
 };
 
-export function PurchaseCard({ purchase, today }: PurchaseCardProps) {
+export function PurchaseCard({
+  purchase,
+  today,
+  complaint,
+}: PurchaseCardProps) {
   const { warranty } = purchase;
   const progress = getWarrantyProgress(
     purchase.purchaseDate,
@@ -62,6 +72,25 @@ export function PurchaseCard({ purchase, today }: PurchaseCardProps) {
           </span>
         )}
       </div>
+
+      {complaint && (
+        <p
+          className={`complaint-flag complaint-flag--${complaint.status}`}
+          title={
+            complaint.status === 'in-progress'
+              ? 'A complaint for this item is in progress'
+              : 'This item has an open complaint'
+          }
+        >
+          <Icon name="alert-triangle" size={14} />
+          <span>
+            {complaint.status === 'in-progress'
+              ? 'Complaint in progress'
+              : 'Open complaint'}
+            {complaint.count > 1 ? ` (${complaint.count})` : ''}
+          </span>
+        </p>
+      )}
 
       <div
         className="timeline"

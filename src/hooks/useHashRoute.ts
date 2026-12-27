@@ -5,6 +5,7 @@ export type Route =
   | { name: 'new' }
   | { name: 'edit'; id: string }
   | { name: 'detail'; id: string }
+  | { name: 'broken'; purchaseId?: string }
   | { name: 'not-found' };
 
 function safeDecode(value: string): string | null {
@@ -24,6 +25,9 @@ export function parseRoute(hash: string): Route {
   if (path === 'new') {
     return { name: 'new' };
   }
+  if (path === 'broken') {
+    return { name: 'broken' };
+  }
 
   const parts = path.split('/');
   if (parts.length === 2) {
@@ -34,6 +38,9 @@ export function parseRoute(hash: string): Route {
       }
       if (parts[0] === 'edit') {
         return { name: 'edit', id };
+      }
+      if (parts[0] === 'broken') {
+        return { name: 'broken', purchaseId: id };
       }
     }
   }

@@ -14,8 +14,15 @@ describe('formatINR', () => {
     expect(compact(formatINR(0))).toBe('₹0');
     expect(compact(formatINR(100000))).toBe('₹1,00,000');
     expect(compact(formatINR(1234.567))).toBe('₹1,234.57');
-    expect(compact(formatINR(123456.5))).toBe('₹1,23,456.5');
+    expect(compact(formatINR(123456.5))).toBe('₹1,23,456.50');
     expect(compact(formatINR(123456))).toBe('₹1,23,456');
+  });
+
+  it('shows two decimals for paise and none for whole rupees', () => {
+    expect(compact(formatINR(4299.5))).toBe('₹4,299.50');
+    expect(compact(formatINR(32_500))).toBe('₹32,500');
+    expect(compact(formatINR(1.5))).toBe('₹1.50');
+    expect(compact(formatINR(999.99))).toBe('₹999.99');
   });
 
   it('returns an em dash for non-finite amounts', () => {

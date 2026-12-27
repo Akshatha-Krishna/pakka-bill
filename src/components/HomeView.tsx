@@ -8,16 +8,21 @@ import {
   sortPurchasesByWarrantyEnd,
 } from '../lib/purchases';
 import type {
+  Complaint,
   Purchase,
   PurchaseWithWarranty,
   StatusFilter,
   WarrantyStatus,
 } from '../types';
 import { Icon } from './Icon';
-import { PurchaseCard } from './PurchaseCard';
+import {
+  PurchaseCard,
+  type UnresolvedComplaintSummary,
+} from './PurchaseCard';
 
 type HomeViewProps = {
   purchases: Purchase[];
+  complaints: Complaint[];
   today: string;
   query: string;
   filter: StatusFilter;
@@ -162,6 +167,7 @@ function EmptyLedger() {
 
 export function HomeView({
   purchases,
+  complaints,
   today,
   query,
   filter,
@@ -178,6 +184,23 @@ export function HomeView({
     () => filterPurchasesByStatus(searchPurchases(sorted, query), filter),
     [sorted, query, filter],
   );
+  const unresolvedByPurchase = useMemo(() => {
+    const map = new Map<string, UnresolvedComplaintSummary>();
+    for (const complaint of complaints) {
+      if (complaint.status === 'resolved') {
+        continue;
+      }
+      const existing = map.get(complaint.purchaseId);
+      map.set(complaint.purchaseId, {
+        count: (existing?.count ?? 0) + 1,
+        status:
+          complaint.status === 'in-progress' || existing?.status === 'in-progress'
+            ? 'in-progress'
+            : 'open',
+      });
+    }
+    return map;
+  }, [complaints]);
 
   const trimmedQuery = query.trim();
   const isFiltered = trimmedQuery !== '' || filter !== 'all';
@@ -192,10 +215,10 @@ export function HomeView({
       ? 'Your ledger is empty'
       : isFiltered
         ? `Showing ${visible.length} of ${pluralize(counts.all, 'purchase')}`
-        : `${pluralize(counts.all, 'purchase')} · soonest warranty end first`;
+        : `${pluralize(counts.all, 'purchase')} · still covered first, then recently expired`;
 
   return (
-    <div className="home">
+    <div className={`home ${counts.all > 0 ? 'home--has-purchases' : ''}`.trim()}>
       <section className="home__top" aria-labelledby="hero-title">
         <div className="hero__copy">
           <p className="eyebrow">Your warranty ledger</p>
@@ -212,6 +235,12 @@ export function HomeView({
             <Icon name="lock" size={15} />
             Stored privately in this browser. No account, no cloud.
           </p>
+          <div className="hero__actions">
+            <a className="btn btn--ghost btn--small" href="#/broken">
+              <Icon name="alert-triangle" size={16} />
+              Something broke
+            </a>
+          </div>
         </div>
         <WatchCard sorted={sorted} counts={counts} />
       </section>
@@ -224,7 +253,7 @@ export function HomeView({
           </div>
           <p className="ledger__sort">
             <Icon name="arrow-up-down" size={16} />
-            Soonest warranty end first
+            Still covered first, then recently expired
           </p>
         </div>
 
@@ -306,6 +335,7 @@ export function HomeView({
                 key={purchase.id}
                 purchase={purchase}
                 today={today}
+                complaint={unresolvedByPurchase.get(purchase.id)}
               />
             ))}
           </div>
