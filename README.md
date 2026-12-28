@@ -2,7 +2,7 @@
 
 **Every bill, a promise kept.** A private, browser-only purchase and warranty ledger for Indian households. Keep bills and warranty dates in one place, see what is still covered, and raise a clear repair complaint when something breaks — with no account, server, or cloud.
 
-**Live demo:** https://akshathakrishnaet24.github.io/pakka-bill/
+**Live demo:** https://akshatha-krishna.github.io/pakka-bill/
 
 ## Try it in 60 seconds
 
